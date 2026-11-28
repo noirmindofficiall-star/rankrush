@@ -39,7 +39,7 @@ export const Narrated: React.FC<NarrationProps> = ({words, voice}) => {
       <div style={{fontSize: 38, color: "#a7b3c6", marginTop: 20}}>Voice test · {voice}</div>
       {visible && current && (
         <div style={{
-          position: "absolute", left: 100, right: 180, top: 1190,
+          position: "absolute", left: 140, right: 140, top: 1190,
           height: 220, display: "flex", alignItems: "center", justifyContent: "center",
           boxSizing: "border-box", padding: 16,
         }}>
