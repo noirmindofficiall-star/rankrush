@@ -21,6 +21,47 @@ DEMOS = {
 def normalized(text):
     return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
 
+def align_script(text, recognized_words, duration):
+    """Retain the exact script and use recognition only for timing."""
+    source = text.split()
+    keys = lambda tokens: ["".join(normalized(token)) for token in tokens]
+    matcher = difflib.SequenceMatcher(
+        None, keys(source), keys([word["text"] for word in recognized_words]),
+        autojunk=False,
+    )
+    aligned = []
+    for op, i, j, k, m in matcher.get_opcodes():
+        if op == "insert":
+            continue
+        if op == "equal":
+            for original, timing in zip(source[i:j], recognized_words[k:m]):
+                aligned.append({**timing, "text": original})
+            continue
+        if k < m:
+            lo, hi = recognized_words[k]["start"], recognized_words[m - 1]["end"]
+        else:
+            lo = recognized_words[k - 1]["end"] if k else 0.0
+            hi = recognized_words[k]["start"] if k < len(recognized_words) else duration
+            # A word missed by recognition may have no gap between neighbors.
+            # Allocate a small part of the previous word when possible.
+            if hi - lo < 0.04 * (j - i) and aligned:
+                prev = aligned[-1]
+                lo = max(prev["start"], prev["end"] - 0.12 * (j - i))
+                prev["end"] = lo
+        lo = max(lo, aligned[-1]["end"] if aligned else 0.0)
+        hi = max(lo, min(duration, hi))
+        weights = [max(1, len(token)) for token in source[i:j]]
+        total = sum(weights)
+        offset = 0
+        for token, weight in zip(source[i:j], weights):
+            start = lo + (hi - lo) * offset / total
+            offset += weight
+            end = lo + (hi - lo) * offset / total
+            aligned.append({"text": token, "start": start, "end": end})
+    if " ".join(word["text"] for word in aligned) != " ".join(source):
+        raise RuntimeError("Subtitle text differs from the original script.")
+    return aligned
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--language", choices=DEMOS, required=True)
@@ -62,6 +103,7 @@ def main():
     score = difflib.SequenceMatcher(None, normalized(text), normalized(recognized)).ratio()
     if not words or score < 0.75:
         raise RuntimeError(f"Transcription similarity too low: {score:.2f}; transcript: {recognized}")
+    words = align_script(text, words, duration)
     props = {"words": words, "durationInFrames": math.ceil(duration * 30) + 15,
              "language": args.language, "voice": voice}
     Path("out").mkdir(exist_ok=True)
