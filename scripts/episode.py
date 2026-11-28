@@ -68,6 +68,11 @@ def validate(settings, episode):
                     "custom_license_url", "custom_source", "ai_generated"):
             if key in scene:
                 item[key] = scene[key]
+        if "map_country" in scene:
+            code = scene["map_country"]
+            if not isinstance(code, str) or len(code) != 3 or not code.isdigit():
+                raise ValueError("map_country must be a 3-digit ISO numeric country code, e.g. 076 for Brazil")
+            item["map_country"] = code
         script_parts.append(narration)
         media.append(item)
         start_word += len(narration.split())
