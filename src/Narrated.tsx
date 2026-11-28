@@ -52,46 +52,41 @@ export const Narrated: React.FC<NarrationProps> = ({words, voice, scenes = [], a
         if (end <= from) return null;
         const local = Math.max(0, frame - from);
         const zoom = interpolate(local, [0, end - from], [1, 1.09], {extrapolateRight: "clamp"});
-        const reveal = interpolate(local, [0, 6], [0.85, 1], {extrapolateRight: "clamp"});
         const sceneRank = scenes.length - index;
         const firstSentence = words.find(word => /[.!?]$/.test(word.text));
         const intro = index === 0 && seconds < (firstSentence?.end ?? 0);
         return (
           <Sequence key={index} from={from} durationInFrames={end - from}>
             <AbsoluteFill style={{background: "#080e19", overflow: "hidden"}}>
-              {scene.kind === "image" && scene.file && (
-                <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover",
-                  filter: "blur(28px) brightness(.27)", transform: "scale(1.12)"}} />
+              {scene.kind === "video" && scene.file && (
+                <Video src={staticFile(scene.file)} muted loop style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`}} />
               )}
-              <AbsoluteFill style={{background: "linear-gradient(180deg, rgba(5,9,17,.25), rgba(5,9,17,.1) 43%, #080e19 80%)"}} />
-              <div style={{position: "absolute", top: 340, left: 48, right: 48, height: 790,
-                display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
-                borderRadius: 30, border: "3px solid rgba(255,255,255,.14)", backgroundColor: "#101827",
-                transform: `scale(${reveal})`}}>
-                {scene.kind === "video" && scene.file && <Video src={staticFile(scene.file)} muted loop style={{width: "100%", height: "100%", objectFit: "contain", transform: `scale(${zoom})`}} />}
-                {scene.kind === "image" && scene.file && <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "contain", transform: `scale(${zoom})`}} />}
-                {scene.kind === "fallback" && <div style={{color: "white", fontSize: 90, fontWeight: 900, textAlign: "center", padding: 90}}>{scene.label}</div>}
-              </div>
+              {scene.kind === "image" && scene.file && (
+                <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`}} />
+              )}
+              {scene.kind === "fallback" && (
+                <AbsoluteFill style={{background: "linear-gradient(160deg, #243a52, #101827)", alignItems: "center", justifyContent: "center"}}>
+                  <div style={{fontSize: 90, fontWeight: 900, textAlign: "center", padding: 90}}>{scene.label}</div>
+                </AbsoluteFill>
+              )}
+              <AbsoluteFill style={{background: "linear-gradient(180deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.16) 20%, transparent 36%, transparent 48%, rgba(0,0,0,.42) 68%, rgba(0,0,0,.18) 100%)"}} />
               <div style={{position: "absolute", top: 160, left: 90, right: 90, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 30}}>
-                <div style={{fontSize: 110, lineHeight: 1, fontWeight: 900, color: "#ffda42", letterSpacing: -7}}>
+                <div style={{fontSize: 110, lineHeight: 1, fontWeight: 900, color: "#ffda42", letterSpacing: -7, textShadow: "0 2px 10px #000"}}>
                   {intro ? scenes.length : "#" + sceneRank}
                 </div>
-                <div style={{flex: 1, fontSize: intro ? 56 : 58, lineHeight: 1.05, fontWeight: 900, textAlign: "right", textTransform: "uppercase", overflowWrap: "anywhere"}}>
+                <div style={{flex: 1, fontSize: intro ? 56 : 58, lineHeight: 1.05, fontWeight: 900, textAlign: "right", textShadow: "0 2px 10px #000", textTransform: "uppercase", overflowWrap: "anywhere"}}>
                   {intro ? (words[0]?.text ? words.slice(1, 3).map(w => w.text).join(" ") : "") : scene.label}
                 </div>
               </div>
               <div style={{position: "absolute", top: 1138, left: 90, right: 90, height: 5, display: "flex", gap: 8}}>
                 {scenes.map((_, slot) => <div key={slot} style={{flex: 1, borderRadius: 3, background: slot <= index ? "#ffda42" : "rgba(255,255,255,.18)"}} />)}
               </div>
-              <div style={{position: "absolute", top: 1510, left: 110, right: 110, textAlign: "center", fontSize: 27, lineHeight: 1.2, color: "#b3c0d1"}}>
-                {scene.kind !== "fallback" && scene.provider ? `${scene.provider} · ${scene.author ?? ""}` : ""}
-              </div>
             </AbsoluteFill>
           </Sequence>
         );
       })}
       {scenes.length > 0 ? (
-        <div style={{position: "absolute", top: 95, left: 90, fontSize: 42, fontWeight: 900, letterSpacing: -1.5}}>Rank<span style={{color: "#ffda42"}}>Rush</span></div>
+        <div style={{position: "absolute", top: 95, left: 90, fontSize: 42, fontWeight: 900, letterSpacing: -1.5, textShadow: "0 2px 8px #000"}}>Rank<span style={{color: "#ffda42"}}>Rush</span></div>
       ) : (
         <>
           <div style={{fontSize: 70, fontWeight: 900, marginTop: 180}}>RankRush</div>
@@ -108,7 +103,7 @@ export const Narrated: React.FC<NarrationProps> = ({words, voice, scenes = [], a
             display: "flex", flexWrap: "wrap", justifyContent: "center",
             alignItems: "baseline", gap: "6px 18px", width: "100%", minWidth: 0,
             fontSize: 76, lineHeight: 1.12, fontWeight: 800, textAlign: "center",
-            textShadow: "0 3px 8px rgba(0,0,0,0.95)",
+            textShadow: "0 2px 6px #000, 0 0 12px #000, 0 3px 14px #000",
           }}>
             {group.map((word, index) => (
               <span key={current.start + index} style={{
