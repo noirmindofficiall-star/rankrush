@@ -1,4 +1,4 @@
-name: RankRush - Style test
+name: RankRush - Style test PT
 on:
   pull_request:
     branches: [dev/etapa-c]
@@ -33,9 +33,9 @@ jobs:
           python -m pip install -r requirements-voice.txt
           npm install
       - name: Generate narration and captions
-        run: python scripts/narrate.py --language en
+        run: python scripts/narrate.py --language pt --script episodes/demo-pt.txt
       - name: Download licensed scene media without credentials
-        run: python scripts/media.py --scenes episodes/media-demo.json
+        run: python scripts/media.py --scenes episodes/media-demo-pt.json
       - name: Generate original music and effects
         run: python scripts/mix_audio.py
       - name: Check media and render
@@ -46,7 +46,7 @@ jobs:
           python -c 'import json; s=json.load(open("out/probe.json"))["streams"]; assert any(x["codec_type"]=="audio" for x in s); assert any(x["codec_type"]=="video" and x["width"]==1080 and x["height"]==1920 and x["r_frame_rate"]=="30/1" for x in s)'
       - uses: actions/upload-artifact@v6
         with:
-          name: rankrush-style-test
+          name: rankrush-style-test-pt
           path: |
             out/video.mp4
             out/narration-report.json
@@ -56,6 +56,7 @@ jobs:
             out/probe.json
           if-no-files-found: error
           retention-days: 7
-      - name: Verify all demo scenes have media
+      - name: Verify longer duration and all demo scenes have media
         run: |
+          python -c 'import json; assert json.load(open("out/narration-report.json"))["durationSeconds"]>20'
           python -c 'import json; scenes=json.load(open("out/media-credits.json")); assert len(scenes)==3 and all(x["kind"]!="fallback" for x in scenes), scenes; assert any(x["kind"]=="video" for x in scenes), scenes; assert any(x["kind"]=="image" for x in scenes), scenes'
