@@ -106,7 +106,7 @@ def custom_media(scene):
     return {"kind": "image", "file": str(path.relative_to("public")), "provider": "Custom visual",
         "title": scene["label"], "author": scene["custom_credit"], "license": scene["custom_rights"],
         "licenseUrl": scene.get("custom_license_url", ""), "source": scene.get("custom_source", str(path)),
-        "changes": "Integrated into narrated video.", "aiGenerated": bool(scene.get("ai_generated"))}
+        "changes": "Cropped or animated; integrated into narrated video.", "aiGenerated": bool(scene.get("ai_generated"))}
 
 def download(candidate, stem):
     request = urllib.request.Request(candidate["url"], headers={"User-Agent": AGENT})
@@ -152,7 +152,7 @@ def select_media(scene, stem, used):
                     target = download(candidate, stem)
                     used.add(candidate["source"])
                     return {**candidate, "file": str(target.relative_to("public")),
-                        "changes": "Resized or excerpted; integrated into narrated video."}
+                        "changes": "Cropped, resized or excerpted; integrated into narrated video."}
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     print(f"Media download failed: {type(exc).__name__}")
         except (OSError, ValueError, KeyError) as exc:
