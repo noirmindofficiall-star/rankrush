@@ -1,0 +1,58 @@
+name: RankRush - Media test
+on:
+  pull_request:
+    branches: [dev/etapa-b]
+    paths:
+      - 'scripts/media.py'
+      - 'episodes/**'
+      - 'src/**'
+      - '.github/workflows/media-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-voice.txt
+          npm install
+      - name: Generate narration and captions
+        run: python scripts/narrate.py --language en
+      - name: Download licensed scene media without credentials
+        run: python scripts/media.py --scenes episodes/media-demo.json
+      - name: Check media and render
+        run: |
+          npx tsc --noEmit
+          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate -of json out/video.mp4 > out/probe.json
+          python -c 'import json; s=json.load(open("out/probe.json"))["streams"]; assert any(x["codec_type"]=="audio" for x in s); assert any(x["codec_type"]=="video" and x["width"]==1080 and x["height"]==1920 and x["r_frame_rate"]=="30/1" for x in s)'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rankrush-media-test
+          path: |
+            out/video.mp4
+            out/narration-report.json
+            out/media-credits.json
+            out/media-credits.txt
+            out/probe.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify all demo scenes have media
+        run: |
+          python -c 'import json; scenes=json.load(open("out/media-credits.json")); assert len(scenes)==3 and all(x["kind"]!="fallback" for x in scenes), scenes; assert any(x["kind"]=="video" for x in scenes), scenes; assert any(x["kind"]=="image" for x in scenes), scenes'
