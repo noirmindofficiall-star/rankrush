@@ -173,10 +173,10 @@ def main():
     results = []
     used = set()
     for index, scene in enumerate(scenes):
-        start = starts[scene["sentence"]]
+        start = scene["startWord"] if "startWord" in scene else starts[scene["sentence"]]
         media = select_media(scene, directory / f"scene-{index}", used)
         results.append({**media, "query": scene["query"], "start": words[start]["start"],
-            "label": scene["label"]})
+            "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {})})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     Path("out/media-credits.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
