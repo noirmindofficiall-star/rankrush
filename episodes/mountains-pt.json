@@ -1,0 +1,20 @@
+[
+  {
+    "sentence": 0,
+    "label": "Kilimanjaro",
+    "query": "mount kilimanjaro summit Tanzania mountain",
+    "commons_file": "Kilimanjaro (paulshaffner).jpg"
+  },
+  {
+    "sentence": 2,
+    "label": "Monte Fuji",
+    "query": "mount Fuji Japan mountain",
+    "commons_file": "Mt. Fuji.jpg"
+  },
+  {
+    "sentence": 3,
+    "label": "Everest",
+    "query": "mount Everest mountain Himalaya",
+    "commons_file": "Mount Everest from a plane.webm"
+  }
+]
