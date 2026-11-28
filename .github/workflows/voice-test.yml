@@ -1,0 +1,54 @@
+name: RankRush - Voice test
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'src/**'
+      - 'requirements-voice.txt'
+      - '.github/workflows/voice-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [en, pt, es]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-voice.txt
+          npm install
+      - name: Generate voice and captions
+        run: python scripts/narrate.py --language ${{ matrix.language }}
+      - name: Check TypeScript and render
+        run: |
+          npx tsc --noEmit
+          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate -of json out/video.mp4
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rankrush-voice-${{ matrix.language }}
+          path: |
+            out/video.mp4
+            out/narration-report.json
+            public/narration.wav
+          if-no-files-found: error
+          retention-days: 7
