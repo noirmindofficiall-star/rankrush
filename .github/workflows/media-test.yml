@@ -1,9 +1,9 @@
-name: RankRush - Media test
+name: RankRush - Style test
 on:
   pull_request:
-    branches: [dev/etapa-b]
+    branches: [dev/etapa-c]
     paths:
-      - 'scripts/media.py'
+      - 'scripts/**'
       - 'episodes/**'
       - 'src/**'
       - '.github/workflows/media-test.yml'
@@ -36,6 +36,8 @@ jobs:
         run: python scripts/narrate.py --language en
       - name: Download licensed scene media without credentials
         run: python scripts/media.py --scenes episodes/media-demo.json
+      - name: Generate original music and effects
+        run: python scripts/mix_audio.py
       - name: Check media and render
         run: |
           npx tsc --noEmit
@@ -44,12 +46,13 @@ jobs:
           python -c 'import json; s=json.load(open("out/probe.json"))["streams"]; assert any(x["codec_type"]=="audio" for x in s); assert any(x["codec_type"]=="video" and x["width"]==1080 and x["height"]==1920 and x["r_frame_rate"]=="30/1" for x in s)'
       - uses: actions/upload-artifact@v6
         with:
-          name: rankrush-media-test
+          name: rankrush-style-test
           path: |
             out/video.mp4
             out/narration-report.json
             out/media-credits.json
             out/media-credits.txt
+            out/audio-credits.txt
             out/probe.json
           if-no-files-found: error
           retention-days: 7
