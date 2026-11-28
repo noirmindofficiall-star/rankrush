@@ -1,0 +1,76 @@
+"""Generate a narration and word timing from a chosen demo script."""
+import argparse
+import json
+import math
+from pathlib import Path
+import wave
+import difflib
+import unicodedata
+import re
+
+import numpy as np
+from kokoro import KPipeline
+from faster_whisper import WhisperModel
+
+DEMOS = {
+    "en": ("a", "am_michael", "Three ocean animals with unbelievable superpowers. Number three, the octopus can change its color to blend in. Number two, the electric eel produces powerful electric shocks. And number one, the mantis shrimp strikes incredibly fast. Which of these surprised you most?"),
+    "pt": ("p", "pm_santa", "Três animais aquáticos com superpoderes incríveis. Em terceiro lugar, o polvo muda de cor para se camuflar. Em segundo lugar, o poraquê produz descargas elétricas potentes. E em primeiro lugar, o camarão mantis golpeia com uma velocidade impressionante. Qual deles mais surpreendeu você?"),
+    "es": ("e", "em_alex", "Tres animales acuáticos con superpoderes increíbles. En tercer lugar, el pulpo cambia de color para camuflarse. En segundo lugar, la anguila eléctrica produce descargas muy potentes. Y en primer lugar, el camarón mantis golpea a una velocidad impresionante. ¿Cuál te sorprendió más?"),
+}
+
+def normalized(text):
+    return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--language", choices=DEMOS, required=True)
+    parser.add_argument("--script", type=Path)
+    args = parser.parse_args()
+    code, voice, text = DEMOS[args.language]
+    if args.script:
+        text = args.script.read_text(encoding="utf-8").strip()
+    if not text or len(text) > 4000:
+        parser.error("Narration must contain 1–4000 characters.")
+    public = Path("public")
+    public.mkdir(exist_ok=True)
+    audio = public / "narration.wav"
+    pipeline = KPipeline(lang_code=code, device="cpu")
+    chunks = []
+    for _, _, samples in pipeline(text, voice=voice, speed=1.0):
+        chunks.append(samples.detach().cpu().numpy())
+        chunks.append(np.zeros(3600, dtype=np.float32))
+    if not chunks:
+        raise RuntimeError("Kokoro returned no audio.")
+    samples = np.concatenate(chunks)
+    if not np.isfinite(samples).all() or not np.any(samples):
+        raise RuntimeError("Invalid audio.")
+    with wave.open(str(audio), "wb") as wav:
+        wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+        wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
+    duration = len(samples) / 24000
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    segments, _ = model.transcribe(str(audio), language=args.language,
+        word_timestamps=True, beam_size=5, condition_on_previous_text=False)
+    words = []
+    for segment in segments:
+        for word in segment.words or []:
+            start = min(duration, max(0, float(word.start)))
+            end = min(duration, max(start, float(word.end)))
+            if word.word.strip() and end > start:
+                words.append({"text": word.word.strip(), "start": start, "end": end})
+    recognized = " ".join(word["text"] for word in words)
+    score = difflib.SequenceMatcher(None, normalized(text), normalized(recognized)).ratio()
+    if not words or score < 0.75:
+        raise RuntimeError(f"Transcription similarity too low: {score:.2f}; transcript: {recognized}")
+    props = {"words": words, "durationInFrames": math.ceil(duration * 30) + 15,
+             "language": args.language, "voice": voice}
+    Path("out").mkdir(exist_ok=True)
+    Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
+    Path("out/narration-report.json").write_text(json.dumps({
+        "script": text, "transcript": recognized, "similarity": score,
+        "durationSeconds": duration, "voice": voice, "language": args.language,
+        "words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Voice {voice}: {duration:.2f}s; word-match similarity {score:.2f}")
+
+if __name__ == "__main__":
+    main()
