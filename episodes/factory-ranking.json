@@ -1,0 +1,58 @@
+{
+  "settings": {
+    "niche": "rankings",
+    "language": "en",
+    "country": "United States",
+    "format": "9:16",
+    "voice": "female",
+    "duration": 23,
+    "theme": "Three memorable water animals",
+    "brand": "RankRush"
+  },
+  "episode": {
+    "headline": "3 AQUATIC SUPERPOWERS",
+    "title": "3 Aquatic Animals With Real Superpowers",
+    "description": "Discover three remarkable aquatic animals and the abilities that make them stand out.",
+    "keywords": [
+      "aquatic animals",
+      "octopus camouflage",
+      "mantis shrimp facts"
+    ],
+    "tags": [
+      "animal facts",
+      "aquatic animals",
+      "ranking"
+    ],
+    "hashtags": [
+      "#AnimalFacts",
+      "#RankRush"
+    ],
+    "sources": [
+      "https://ocean.si.edu/ocean-life/invertebrates/camouflaged-octopus-blends",
+      "https://pateklab.biology.duke.edu/research/mechanics-of-ultrafast-movement/mechanics-of-movement-mantis-shrimp/"
+    ],
+    "scenes": [
+      {
+        "rank": 3,
+        "label": "Octopus",
+        "query": "octopus underwater",
+        "commons_file": "Hairy octopus.webm",
+        "narration": "Three aquatic animals with real superpowers. Number three, the octopus changes its skin color and texture to blend into its surroundings."
+      },
+      {
+        "rank": 2,
+        "label": "Electric eel",
+        "query": "electric eel",
+        "commons_file": "Electric Eel (2017) by Roshan Patel. Original from Smithsonian's National Zoo. Digitally enhanced by rawpixel. (51128403191).jpg",
+        "narration": "Number two, the electric eel uses electric shocks to catch prey."
+      },
+      {
+        "rank": 1,
+        "label": "Mantis shrimp",
+        "query": "peacock mantis shrimp",
+        "commons_file": "OdontodactylusScyllarus.jpg",
+        "narration": "Number one, the mantis shrimp strikes so fast it creates bubbles in the water. Which superpower would you pick?"
+      }
+    ]
+  }
+}

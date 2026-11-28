@@ -7,6 +7,7 @@ import wave
 import difflib
 import unicodedata
 import re
+import subprocess
 
 import numpy as np
 from kokoro import KPipeline
@@ -17,6 +18,8 @@ DEMOS = {
     "pt": ("p", "pm_santa", "Três animais aquáticos com superpoderes incríveis. Em terceiro lugar, o polvo muda de cor para se camuflar. Em segundo lugar, o poraquê produz descargas elétricas potentes. E em primeiro lugar, o camarão mantis golpeia com uma velocidade impressionante. Qual deles mais surpreendeu você?"),
     "es": ("e", "em_alex", "Tres animales acuáticos con superpoderes increíbles. En tercer lugar, el pulpo cambia de color para camuflarse. En segundo lugar, la anguila eléctrica produce descargas muy potentes. Y en primer lugar, el camarón mantis golpea a una velocidad impresionante. ¿Cuál te sorprendió más?"),
 }
+
+FEMALE_VOICES = {"en": "af_heart", "pt": "pf_dora", "es": "ef_dora"}
 
 def normalized(text):
     return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
@@ -66,12 +69,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--language", choices=DEMOS, required=True)
     parser.add_argument("--script", type=Path)
+    parser.add_argument("--gender", choices=["male", "female"], default="male")
+    parser.add_argument("--target-seconds", type=float)
     args = parser.parse_args()
     code, voice, text = DEMOS[args.language]
+    if args.gender == "female":
+        voice = FEMALE_VOICES[args.language]
     if args.script:
         text = args.script.read_text(encoding="utf-8").strip()
-    if not text or len(text) > 4000:
-        parser.error("Narration must contain 1–4000 characters.")
+    if not text or len(text) > 7000:
+        parser.error("Narration must contain 1–7000 characters.")
     public = Path("public")
     public.mkdir(exist_ok=True)
     audio = public / "narration.wav"
@@ -89,6 +96,17 @@ def main():
         wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
         wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
     duration = len(samples) / 24000
+    if args.target_seconds:
+        target = args.target_seconds - 0.5
+        rate = duration / target
+        if not 0.75 <= rate <= 1.35:
+            raise RuntimeError(f"Script duration {duration:.1f}s is too far from target {args.target_seconds:.1f}s; adjust script length")
+        if abs(rate - 1) > 0.01:
+            adjusted = audio.with_name("adjusted.wav")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(audio), "-af", f"atempo={rate:.6f}", str(adjusted)], check=True)
+            adjusted.replace(audio)
+            with wave.open(str(audio), "rb") as wav:
+                duration = wav.getnframes() / wav.getframerate()
     model = WhisperModel("small", device="cpu", compute_type="int8")
     segments, _ = model.transcribe(str(audio), language=args.language,
         word_timestamps=True, beam_size=5, condition_on_previous_text=False)

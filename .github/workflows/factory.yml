@@ -1,0 +1,134 @@
+name: RankRush - Criar video
+on:
+  workflow_dispatch:
+    inputs:
+      niche:
+        description: Nicho / modelo de edicao
+        type: choice
+        required: true
+        options:
+          - rankings
+          - curiosidades
+          - geografia
+          - historia
+          - psicologia
+          - noticias
+          - motivacao
+          - terror_misterios
+          - tecnologia
+          - historias_biblicas
+          - viagens
+      theme:
+        description: Tema livre do video
+        required: true
+        type: string
+      language:
+        description: Idioma (en=ingles americano, pt=portugues BR, es=espanhol)
+        type: choice
+        required: true
+        options: [en, pt, es]
+      country:
+        description: Pais do publico-alvo
+        type: string
+        required: true
+        default: United States
+      format:
+        description: Formato do video
+        type: choice
+        required: true
+        options: ['9:16', '16:9']
+      duration:
+        description: Duracao desejada em segundos (15-180 vertical, 15-300 horizontal)
+        type: number
+        required: true
+        default: 30
+      voice:
+        description: Voz
+        type: choice
+        required: true
+        options: [male, female]
+      brand:
+        description: Nome do canal (opcional)
+        type: string
+        required: false
+        default: RankRush
+      package:
+        description: Cole o JSON do roteiro e pacote editorial
+        required: true
+        type: string
+  pull_request:
+    branches: [dev/etapa-d]
+    paths:
+      - 'scripts/**'
+      - 'src/**'
+      - 'episodes/**'
+      - '.github/workflows/factory.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  factory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(github.event_name == 'pull_request' && '["ranking","geography","curiosity"]' || '["manual"]') }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-voice.txt
+          npm install
+      - name: Validate and prepare test episode
+        if: github.event_name == 'pull_request'
+        env:
+          RR_CASE: ${{ matrix.case }}
+        run: python scripts/episode.py --file "episodes/factory-$RR_CASE.json"
+      - name: Prepare custom episode
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RR_NICHE: ${{ inputs.niche }}
+          RR_THEME: ${{ inputs.theme }}
+          RR_LANGUAGE: ${{ inputs.language }}
+          RR_COUNTRY: ${{ inputs.country }}
+          RR_FORMAT: ${{ inputs.format }}
+          RR_DURATION: ${{ inputs.duration }}
+          RR_VOICE: ${{ inputs.voice }}
+          RR_BRAND: ${{ inputs.brand }}
+          RR_PACKAGE: ${{ inputs.package }}
+        run: python scripts/episode.py
+      - name: Check TypeScript and render
+        run: |
+          npx tsc --noEmit
+          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of json out/video.mp4 > out/probe.json
+          python -c 'import json; p=json.load(open("out/probe.json")); e=json.load(open("out/episode.json")); w,h=(1080,1920) if e["format"]=="9:16" else (1920,1080); assert any(s["codec_type"]=="audio" for s in p["streams"]); assert any(s["codec_type"]=="video" and s["width"]==w and s["height"]==h and s["r_frame_rate"]=="30/1" for s in p["streams"]); assert abs(float(p["format"]["duration"])-e["duration"])<=1, p'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rankrush-${{ matrix.case }}
+          path: |
+            out/video.mp4
+            out/publication.txt
+            out/publication.json
+            out/media-credits.json
+            out/media-credits.txt
+            out/audio-credits.txt
+            out/narration-report.json
+            out/probe.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check integration test media
+        if: github.event_name == 'pull_request'
+        run: python -c 'import json; scenes=json.load(open("out/media-credits.json")); assert all(s["kind"]!="fallback" for s in scenes), scenes'
