@@ -1,0 +1,47 @@
+{
+  "settings": {
+    "niche": "curiosidades",
+    "language": "es",
+    "country": "México",
+    "format": "9:16",
+    "voice": "female",
+    "duration": 19,
+    "theme": "Animales con camuflaje sorprendente",
+    "brand": ""
+  },
+  "episode": {
+    "headline": "El arte de esconderse",
+    "title": "El superpoder de los pulpos que te sorprenderá",
+    "description": "Descubre cómo los pulpos cambian su apariencia para mezclarse con el entorno.",
+    "keywords": [
+      "pulpos",
+      "camuflaje animal"
+    ],
+    "tags": [
+      "curiosidades",
+      "animales marinos"
+    ],
+    "hashtags": [
+      "#Curiosidades",
+      "#Pulpos"
+    ],
+    "sources": [
+      "https://ocean.si.edu/ocean-life/invertebrates/camouflaged-octopus-blends",
+      "https://ocean.si.edu/ocean-life/invertebrates/how-octopuses-and-squids-change-color"
+    ],
+    "scenes": [
+      {
+        "label": "Camuflaje",
+        "query": "hairy octopus underwater camouflage",
+        "commons_file": "Hairy octopus.webm",
+        "narration": "Imagina jugar a las escondidas con un pulpo. Puedes perder en cuestión de segundos, porque estos animales cambian el color de su piel."
+      },
+      {
+        "label": "Textura de la piel",
+        "query": "common octopus",
+        "commons_file": "Octopus vulgaris - Common octopus (7816130896).jpg",
+        "narration": "Y eso no es todo, también pueden cambiar su textura para parecerse al entorno. ¿Ya conocías este superpoder?"
+      }
+    ]
+  }
+}
