@@ -57,11 +57,13 @@ on:
         required: true
         type: string
   pull_request:
-    branches: [dev/etapa-d]
+    branches: [main]
     paths:
       - 'scripts/**'
       - 'src/**'
       - 'episodes/**'
+      - 'package.json'
+      - 'tsconfig.json'
       - '.github/workflows/factory.yml'
 
 permissions:
@@ -115,6 +117,8 @@ jobs:
           npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json
           ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of json out/video.mp4 > out/probe.json
           python -c 'import json; p=json.load(open("out/probe.json")); e=json.load(open("out/episode.json")); w,h=(1080,1920) if e["format"]=="9:16" else (1920,1080); assert any(s["codec_type"]=="audio" for s in p["streams"]); assert any(s["codec_type"]=="video" and s["width"]==w and s["height"]==h and s["r_frame_rate"]=="30/1" for s in p["streams"]); assert abs(float(p["format"]["duration"])-e["duration"])<=1, p'
+      - name: Verify mastered mix
+        run: python -c 'import json; d=json.load(open("out/mix-report.json")); assert -19 <= float(d["output_i"]) <= -13 and float(d["output_tp"]) <= -1.0, d'
       - uses: actions/upload-artifact@v6
         with:
           name: rankrush-${{ matrix.case }}
@@ -125,6 +129,7 @@ jobs:
             out/media-credits.json
             out/media-credits.txt
             out/audio-credits.txt
+            out/mix-report.json
             out/narration-report.json
             out/probe.json
           if-no-files-found: error
