@@ -1,0 +1,64 @@
+name: RankRush - Comparar vozes
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/voice-samples.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install speech model
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-voice.txt
+      - name: Generate comparable male voice samples
+        run: |
+          mkdir -p out/voices
+          python - <<'PY'
+          from kokoro import KPipeline
+          import numpy as np
+          import subprocess
+          import wave
+          from pathlib import Path
+
+          examples = [
+              ("a", ["am_michael", "am_puck", "am_fenrir", "am_liam"],
+               "Okay, you've got to see this. These three places look straight out of a movie, but they're all real. And trust me, number one is wild!"),
+              ("p", ["pm_santa", "pm_alex"],
+               "Olha só isso! Esses três lugares parecem ter saído de um filme, mas existem de verdade. E pode acreditar, o primeiro vai te surpreender!"),
+              ("e", ["em_alex", "em_santa"],
+               "Mira esto. Estos tres lugares parecen sacados de una película, pero existen de verdad. Y créeme, el primero te va a sorprender."),
+          ]
+          for lang, voices, script in examples:
+              engine = KPipeline(lang_code=lang, device="cpu")
+              for voice in voices:
+                  chunks = [samples.detach().cpu().numpy() for _, _, samples in engine(script, voice=voice, speed=1.03)]
+                  if not chunks:
+                      raise RuntimeError("No voice samples")
+                  audio = np.concatenate(chunks)
+                  stem = Path("out/voices") / voice
+                  wav = stem.with_suffix(".wav")
+                  with wave.open(str(wav), "wb") as file:
+                      file.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+                      file.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+                  subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-af", "loudnorm=I=-16:TP=-1.5:LRA=9", "-c:a", "libmp3lame", "-b:a", "128k", str(stem.with_suffix(".mp3"))], check=True)
+                  wav.unlink()
+                  print("Generated", voice)
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rankrush-voice-audition
+          path: out/voices/*.mp3
+          if-no-files-found: error
+          retention-days: 7
