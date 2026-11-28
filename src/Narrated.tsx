@@ -1,16 +1,26 @@
 import React from "react";
-import {AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill, Audio, Img, Video, Sequence, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
+
+type Scene = {
+  start: number;
+  kind: "image" | "video" | "fallback";
+  file?: string;
+  label: string;
+  author?: string;
+  provider?: string;
+};
 
 export type NarrationProps = {
   words: {text: string; start: number; end: number}[];
   durationInFrames: number;
   language: string;
   voice: string;
+  scenes?: Scene[];
 };
 
-export const Narrated: React.FC<NarrationProps> = ({words, voice}) => {
+export const Narrated: React.FC<NarrationProps> = ({words, voice, scenes = []}) => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
+  const {fps, durationInFrames} = useVideoConfig();
   const seconds = frame / fps;
   const active = words.findIndex(word => seconds >= word.start && seconds < word.end);
   const last = words.reduce((index, word, i) => word.start <= seconds ? i : index, -1);
@@ -35,8 +45,28 @@ export const Narrated: React.FC<NarrationProps> = ({words, voice}) => {
   return (
     <AbsoluteFill style={{backgroundColor: "#101827", color: "white", fontFamily: "Arial, sans-serif", padding: 96}}>
       {words.length > 0 && <Audio src={staticFile("narration.wav")} />}
-      <div style={{fontSize: 70, fontWeight: 900, marginTop: 180}}>RankRush</div>
-      <div style={{fontSize: 38, color: "#a7b3c6", marginTop: 20}}>Voice test · {voice}</div>
+      {scenes.map((scene, index) => {
+        const from = Math.floor(scene.start * fps);
+        const end = index + 1 < scenes.length ? Math.floor(scenes[index + 1].start * fps) : durationInFrames;
+        if (end <= from) return null;
+        return (
+          <Sequence key={index} from={from} durationInFrames={end - from}>
+            <AbsoluteFill style={{background: "linear-gradient(160deg, #162f43, #101827 80%)"}}>
+              <div style={{position: "absolute", top: 270, left: 0, right: 0, height: 850,
+                display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden"}}>
+                {scene.kind === "video" && scene.file && <Video src={staticFile(scene.file)} muted loop style={{width: "100%", height: "100%", objectFit: "contain"}} />}
+                {scene.kind === "image" && scene.file && <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "contain"}} />}
+                {scene.kind === "fallback" && <div style={{color: "white", fontSize: 100, fontWeight: 900, textAlign: "center", padding: 100}}>{scene.label}</div>}
+              </div>
+              <div style={{position: "absolute", bottom: 330, left: 130, right: 130, textAlign: "center", fontSize: 26, color: "#b3c0d1"}}>
+                {scene.kind !== "fallback" && scene.provider ? `${scene.provider} · ${scene.author ?? ""}` : ""}
+              </div>
+            </AbsoluteFill>
+          </Sequence>
+        );
+      })}
+      <div style={{position: "absolute", top: 276, left: 96, fontSize: 70, fontWeight: 900, ...(scenes.length ? {top: 140} : {})}}>RankRush</div>
+      {!scenes.length && <div style={{position: "absolute", top: 372, left: 96, fontSize: 38, color: "#a7b3c6"}}>Voice test · {voice}</div>}
       {visible && current && (
         <div style={{
           position: "absolute", left: 140, right: 140, top: 1190,

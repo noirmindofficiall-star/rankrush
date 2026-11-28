@@ -1,0 +1,20 @@
+[
+  {
+    "sentence": 0,
+    "label": "Octopus",
+    "query": "octopus underwater",
+    "commons_file": "Wk215-deep-sea-octopuses.webm"
+  },
+  {
+    "sentence": 2,
+    "label": "Electric eel",
+    "query": "electric eel Electrophorus",
+    "commons_file": "Electric Eel (2017) by Roshan Patel. Original from Smithsonian's National Zoo. Digitally enhanced by rawpixel. (51128403191).jpg"
+  },
+  {
+    "sentence": 3,
+    "label": "Mantis shrimp",
+    "query": "peacock mantis shrimp Odontodactylus scyllarus",
+    "commons_file": "Peacock Mantis Shrimp (6997591371).jpg"
+  }
+]

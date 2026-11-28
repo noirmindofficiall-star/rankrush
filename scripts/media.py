@@ -1,0 +1,152 @@
+"""Download licensed scene media and record provenance for the rendered episode."""
+import argparse
+import html
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import urllib.parse
+import urllib.request
+
+API = "https://commons.wikimedia.org/w/api.php"
+AGENT = "RankRush/0.1 (https://github.com/noirmindofficiall-star/rankrush)"
+MAX_BYTES = 45 * 1024 * 1024
+
+def get_json(url, params, headers=None):
+    request = urllib.request.Request(url + "?" + urllib.parse.urlencode(params),
+        headers={"User-Agent": AGENT, **(headers or {})})
+    with urllib.request.urlopen(request, timeout=35) as response:
+        return json.load(response)
+
+def plain(value):
+    return html.unescape(re.sub(r"<[^>]*>", " ", value or "")).strip()
+
+def commons_candidates(scene):
+    options = {"action": "query", "format": "json", "formatversion": 2,
+        "prop": "imageinfo", "iiprop": "url|mime|size|extmetadata"}
+    if scene.get("commons_file"):
+        data = get_json(API, {**options, "titles": "File:" + scene["commons_file"]})
+        for page in data.get("query", {}).get("pages", []):
+            yield page
+    data = get_json(API, {**options, "generator": "search", "gsrnamespace": 6,
+        "gsrsearch": scene["query"], "gsrlimit": 15})
+    yield from sorted(data.get("query", {}).get("pages", []), key=lambda p: p.get("index", 100))
+
+def commons_media(scene):
+    for page in commons_candidates(scene):
+        info = (page.get("imageinfo") or [{}])[0]
+        metadata = info.get("extmetadata", {})
+        field = lambda name: plain(metadata.get(name, {}).get("value", ""))
+        license_name = field("LicenseShortName")
+        license_url = field("LicenseUrl")
+        author = field("Artist")
+        # Limit automatic selection to public domain, CC0, and CC BY.
+        if license_name not in {"Public domain", "CC0", "CC0 1.0", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0"}:
+            continue
+        if license_name.startswith("CC BY") and (not author or not license_url):
+            continue
+        mime = info.get("mime", "")
+        if mime not in {"image/jpeg", "image/png", "video/webm", "video/ogg", "application/ogg", "video/mp4"}:
+            continue
+        if not info.get("url") or not 0 < info.get("size", 0) < MAX_BYTES:
+            continue
+        yield {"provider": "Wikimedia Commons", "title": page["title"],
+            "author": author or "See source page", "license": license_name,
+            "licenseUrl": license_url or "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
+            "source": info.get("descriptionurl") or "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(page["title"].replace(" ", "_")),
+            "url": info["url"], "kind": "image" if mime.startswith("image/") else "video"}
+
+def pexels_media(scene, key):
+    headers = {"Authorization": key}
+    data = get_json("https://api.pexels.com/v1/videos/search",
+        {"query": scene["query"], "per_page": 5, "orientation": "portrait"}, headers)
+    for video in data.get("videos", []):
+        candidates = [f for f in video.get("video_files", []) if f.get("file_type") == "video/mp4" and 0 < (f.get("width") or 0) <= 1080]
+        if candidates:
+            best = max(candidates, key=lambda f: f.get("width", 0))
+            yield {"provider": "Pexels", "title": scene["query"], "author": video["user"]["name"],
+                "license": "Pexels License", "licenseUrl": "https://www.pexels.com/license/",
+                "source": video["url"], "url": best["link"], "kind": "video"}
+    data = get_json("https://api.pexels.com/v1/search",
+        {"query": scene["query"], "per_page": 5, "orientation": "portrait"}, headers)
+    for photo in data.get("photos", []):
+        yield {"provider": "Pexels", "title": scene["query"], "author": photo["photographer"],
+            "license": "Pexels License", "licenseUrl": "https://www.pexels.com/license/",
+            "source": photo["url"], "url": photo["src"]["large2x"], "kind": "image"}
+
+def download(candidate, stem):
+    request = urllib.request.Request(candidate["url"], headers={"User-Agent": AGENT})
+    raw = stem.with_suffix(".download")
+    target = stem.with_suffix(".mp4" if candidate["kind"] == "video" else ".jpg")
+    try:
+        with urllib.request.urlopen(request, timeout=45) as response, raw.open("wb") as file:
+            size = 0
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > MAX_BYTES:
+                    raise ValueError("Media exceeds download limit")
+                file.write(chunk)
+        command = ["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-an"]
+        if candidate["kind"] == "video":
+            command += ["-t", "12", "-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+        else:
+            command += ["-frames:v", "1", "-vf", "scale=1600:1600:force_original_aspect_ratio=decrease", "-q:v", "3"]
+        subprocess.run(command + [str(target)], check=True, timeout=90)
+        return target
+    finally:
+        raw.unlink(missing_ok=True)
+
+def select_media(scene, stem, used):
+    key = os.getenv("PEXELS_API_KEY")
+    sources = [lambda: pexels_media(scene, key)] if key else []
+    sources.append(lambda: commons_media(scene))
+    for source in sources:
+        try:
+            for candidate in source():
+                if candidate["source"] in used:
+                    continue
+                try:
+                    target = download(candidate, stem)
+                    used.add(candidate["source"])
+                    return {**candidate, "file": str(target.relative_to("public")),
+                        "changes": "Resized or excerpted; integrated into narrated video."}
+                except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                    print(f"Media download failed: {type(exc).__name__}")
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"Media source unavailable: {type(exc).__name__}")
+    return {"provider": "RankRush", "kind": "fallback", "title": scene["query"],
+        "reason": "No verified licensed media found"}
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--scenes", type=Path, required=True)
+    args = parser.parse_args()
+    scenes = json.loads(args.scenes.read_text(encoding="utf-8"))
+    props = json.loads(Path("out/props.json").read_text(encoding="utf-8"))
+    words = props["words"]
+    starts = [0] + [i + 1 for i, word in enumerate(words[:-1]) if re.search(r"[.!?]$", word["text"])]
+    directory = Path("public/media")
+    directory.mkdir(parents=True, exist_ok=True)
+    results = []
+    used = set()
+    for index, scene in enumerate(scenes):
+        start = starts[scene["sentence"]]
+        media = select_media(scene, directory / f"scene-{index}", used)
+        results.append({**media, "query": scene["query"], "start": words[start]["start"],
+            "label": scene["label"]})
+    props["scenes"] = results
+    Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
+    Path("out/media-credits.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    credits = []
+    for item in results:
+        if item["kind"] != "fallback":
+            credits.append(f'{item["title"]} — {item["author"]}\n{item["source"]}\n{item["license"]}: {item["licenseUrl"]}\n{item["changes"]}')
+    Path("out/media-credits.txt").write_text("\n\n".join(credits), encoding="utf-8")
+    print(json.dumps([{"label": x["label"], "kind": x["kind"], "provider": x["provider"]} for x in results]))
+
+if __name__ == "__main__":
+    main()
