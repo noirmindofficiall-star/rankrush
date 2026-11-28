@@ -3,8 +3,27 @@ import json
 import math
 from pathlib import Path
 import wave
+import subprocess
+import re
 
 import numpy as np
+
+def normalize_audio(path):
+    base = "loudnorm=I=-16:TP=-1.5:LRA=9"
+    measured = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-af", base + ":print_format=json", "-f", "null", "-"],
+        capture_output=True, text=True, check=True)
+    stats = json.loads(re.findall(r"\{[^{}]+\}", measured.stderr)[-1])
+    settings = base + ":linear=true:print_format=json"
+    for key, source in [("measured_I", "input_i"), ("measured_TP", "input_tp"), ("measured_LRA", "input_lra"),
+                        ("measured_thresh", "input_thresh"), ("offset", "target_offset")]:
+        settings += ":" + key + "=" + stats[source]
+    target = path.with_name("mastered.wav")
+    completed = subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(path), "-af", settings,
+        "-ar", "48000", "-c:a", "pcm_s16le", str(target)], capture_output=True, text=True, check=True)
+    final_stats = json.loads(re.findall(r"\{[^{}]+\}", completed.stderr)[-1])
+    target.replace(path)
+    Path("out/mix-report.json").write_text(json.dumps(final_stats, indent=2), encoding="utf-8")
+    print("Audio mastering:", final_stats["output_i"], "LUFS; peak", final_stats["output_tp"], "dBTP")
 
 def main():
     with wave.open("public/narration.wav", "rb") as voice:
@@ -57,13 +76,21 @@ def main():
         rms = float(np.sqrt(np.mean(signal ** 2)))
         return signal * min(ratio * level / max(rms, 0.001), 0.20)
     # Maintain a substantially lower bed and accent level than speech.
-    mixed = spoken + scale(music, 0.08) + scale(effects, 0.035)
+    block = max(1, int(sr * 0.04))
+    pad = (-len(spoken)) % block
+    levels = np.sqrt(np.mean(np.pad(spoken, (0, pad)).reshape(-1, block) ** 2, axis=1))
+    activity = np.clip(levels / max(level * 0.4, 0.003), 0, 1)
+    # Smooth gain changes over a few frames so the music breathes in pauses.
+    smooth = np.convolve(activity, np.ones(5) / 5, mode="same")
+    duck = 1 - 0.65 * np.interp(np.arange(length), np.arange(len(smooth)) * block, smooth)
+    mixed = spoken + scale(music, 0.16) * duck + scale(effects, 0.045)
     fade = min(int(sr * 0.15), length // 2)
     mixed[-fade:] *= np.linspace(1, 0, fade)
     mixed *= min(1.0, 0.94 / max(float(np.max(np.abs(mixed))), 0.001))
     with wave.open("public/mixed.wav", "wb") as out:
         out.setparams((1, 2, sr, 0, "NONE", "not compressed"))
         out.writeframes((mixed * 32767).astype("<i2").tobytes())
+    normalize_audio(Path("public/mixed.wav"))
     props["audioFile"] = "mixed.wav"
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     Path("out/audio-credits.txt").write_text(
