@@ -16,14 +16,28 @@ def main():
     spoken[:len(narration)] = narration
     music = np.zeros(length, dtype=np.float32)
     rng = np.random.default_rng(42)
-    beat = 60 / 112
+    profile = {
+        "rankings": (112, [55, 65.406, 49, 73.416]),
+        "curiosidades": (104, [65.406, 82.407, 73.416, 98]),
+        "geografia": (88, [55, 73.416, 65.406, 82.407]),
+        "historia": (72, [49, 58.27, 65.406, 55]),
+        "psicologia": (76, [55, 65.406, 69.296, 58.27]),
+        "noticias": (116, [65.406, 73.416, 65.406, 82.407]),
+        "motivacao": (96, [65.406, 82.407, 98, 87.307]),
+        "terror_misterios": (60, [46.249, 49, 51.913, 43.654]),
+        "tecnologia": (106, [55, 82.407, 65.406, 73.416]),
+        "historias_biblicas": (66, [65.406, 73.416, 87.307, 98]),
+        "viagens": (100, [65.406, 87.307, 73.416, 98]),
+    }
+    tempo, notes = profile.get(props.get("niche", "rankings"), profile["rankings"])
+    beat = 60 / tempo
     # An original four-note bass pattern with muted percussion.
     for i, start in enumerate(np.arange(0, length / sr, beat)):
         begin = int(start * sr)
         size = min(int(beat * sr), length - begin)
         t = np.arange(size) / sr
         envelope = np.minimum(t / 0.025, 1) * np.exp(-t * 5.5)
-        frequency = [55, 65.406, 49, 73.416][(i // 2) % 4]
+        frequency = notes[(i // 2) % 4]
         tone = (np.sin(2 * np.pi * frequency * t) + 0.2 * np.sin(4 * np.pi * frequency * t)) * envelope
         kick = np.sin(2 * np.pi * (52 * t + 4 * (1 - np.exp(-t * 35)))) * np.exp(-t * 25)
         hat = rng.normal(0, 1, size) * np.exp(-t * 65)
