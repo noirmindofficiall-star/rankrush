@@ -35,10 +35,16 @@
     ],
     "scenes": [
       {
+        "label": "Tanzânia, África",
+        "query": "Tanzania country map",
+        "map_country": "834",
+        "narration": "Você conhece essas três montanhas? Na Tanzânia,"
+      },
+      {
         "label": "Kilimanjaro, Tanzânia",
         "query": "Kilimanjaro mountain",
         "commons_file": "Kilimanjaro (paulshaffner).jpg",
-        "narration": "Você conhece essas três montanhas? Na Tanzânia, o Kilimanjaro é o ponto mais alto da África, com quase seis mil metros. É uma paisagem que parece de outro planeta."
+        "narration": "o Kilimanjaro é o ponto mais alto da África, com quase seis mil metros. É uma paisagem que parece de outro planeta."
       },
       {
         "label": "Monte Fuji, Japão",
