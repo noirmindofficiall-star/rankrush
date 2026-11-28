@@ -3,7 +3,7 @@
     "sentence": 0,
     "label": "Octopus",
     "query": "octopus underwater",
-    "commons_file": "Wk215-deep-sea-octopuses.webm"
+    "commons_file": "Hairy octopus.webm"
   },
   {
     "sentence": 2,
@@ -15,6 +15,6 @@
     "sentence": 3,
     "label": "Mantis shrimp",
     "query": "peacock mantis shrimp Odontodactylus scyllarus",
-    "commons_file": "Peacock Mantis Shrimp (6997591371).jpg"
+    "commons_file": "OdontodactylusScyllarus.jpg"
   }
 ]
