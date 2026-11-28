@@ -75,6 +75,39 @@ def pexels_media(scene, key):
             "license": "Pexels License", "licenseUrl": "https://www.pexels.com/license/",
             "source": photo["url"], "url": photo["src"]["large2x"], "kind": "image"}
 
+def openverse_media(scene):
+    data = get_json("https://api.openverse.org/v1/images/",
+        {"q": scene["query"], "license": "cc0,pdm,by", "excluded_source": "wikimedia",
+         "page_size": 10, "mature": "false", "filter_dead": "true"})
+    for item in data.get("results", []):
+        key = item.get("license")
+        version = item.get("license_version")
+        if key not in {"cc0", "pdm", "by"} or not item.get("license_url") or not item.get("foreign_landing_url"):
+            continue
+        if key == "by" and (not version or not item.get("creator")):
+            continue
+        if not item.get("url", "").startswith("https://"):
+            continue
+        yield {"provider": "Openverse (" + str(item.get("source", "source")) + ")",
+            "title": item.get("title") or scene["query"], "author": item.get("creator") or "See original source",
+            "license": ("CC BY " + version) if key == "by" else ("CC0" if key == "cc0" else "Public domain"),
+            "licenseUrl": item["license_url"], "source": item["foreign_landing_url"],
+            "url": item["url"], "kind": "image"}
+
+def custom_media(scene):
+    # A manually supplied or independently generated image must be in public/.
+    path = Path("public") / scene["custom_file"]
+    if not path.resolve().is_relative_to(Path("public").resolve()) or not path.is_file():
+        raise ValueError("Missing or invalid custom image path")
+    if path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+        raise ValueError("Custom image must be a supported image")
+    if not scene.get("custom_credit") or not scene.get("custom_rights"):
+        raise ValueError("Custom assets require a credit and rights declaration")
+    return {"kind": "image", "file": str(path.relative_to("public")), "provider": "Custom visual",
+        "title": scene["label"], "author": scene["custom_credit"], "license": scene["custom_rights"],
+        "licenseUrl": scene.get("custom_license_url", ""), "source": scene.get("custom_source", str(path)),
+        "changes": "Integrated into narrated video.", "aiGenerated": bool(scene.get("ai_generated"))}
+
 def download(candidate, stem):
     request = urllib.request.Request(candidate["url"], headers={"User-Agent": AGENT})
     raw = stem.with_suffix(".download")
@@ -101,9 +134,15 @@ def download(candidate, stem):
         raw.unlink(missing_ok=True)
 
 def select_media(scene, stem, used):
+    if scene.get("custom_file"):
+        return custom_media(scene)
     key = os.getenv("PEXELS_API_KEY")
     sources = [lambda: pexels_media(scene, key)] if key else []
+    if scene.get("provider") == "openverse":
+        sources.append(lambda: openverse_media(scene))
     sources.append(lambda: commons_media(scene))
+    if scene.get("provider") != "openverse":
+        sources.append(lambda: openverse_media(scene))
     for source in sources:
         try:
             for candidate in source():
