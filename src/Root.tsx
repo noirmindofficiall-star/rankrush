@@ -1,16 +1,15 @@
 import React from "react";
 import { Composition } from "remotion";
 import { Short } from "./Short";
+import { Narrated, NarrationProps } from "./Narrated";
 
-export const RemotionRoot: React.FC = () => {
-  return (
-    <Composition
-      id="Short"
-      component={Short}
-      durationInFrames={180}
-      fps={30}
-      width={1080}
-      height={1920}
-    />
-  );
-};
+const defaults: NarrationProps = {words: [], durationInFrames: 180, language: "en", voice: "am_michael"};
+
+export const RemotionRoot: React.FC = () => (
+  <>
+    <Composition id="Short" component={Short} durationInFrames={180} fps={30} width={1080} height={1920} />
+    <Composition id="Narrated" component={Narrated} defaultProps={defaults}
+      calculateMetadata={({props}) => ({durationInFrames: props.durationInFrames})}
+      durationInFrames={180} fps={30} width={1080} height={1920} />
+  </>
+);
