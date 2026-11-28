@@ -1,0 +1,42 @@
+name: Render video
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    name: Render video
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Render the video
+        run: npx remotion render src/index.ts Short out/video.mp4
+
+      - name: Save the video as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rankrush-video
+          path: out/video.mp4
+
+      - name: Publish the MP4 as a Release (plain download)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "teste-${{ github.run_number }}" out/video.mp4
+          --title "Teste ${{ github.run_number }}"
+          --notes "Video de teste da Etapa A"
