@@ -1,0 +1,21 @@
+[
+  {
+    "sentence": 0,
+    "label": "Polvo",
+    "query": "octopus underwater",
+    "commons_file": "Hairy octopus.webm"
+  },
+  {
+    "sentence": 3,
+    "label": "Poraquê",
+    "query": "electric eel Electrophorus",
+    "commons_file": "Electric Eel (2017) by Roshan Patel. Original from Smithsonian's National Zoo. Digitally enhanced by rawpixel. (51128403191).jpg",
+    "provider": "openverse"
+  },
+  {
+    "sentence": 4,
+    "label": "Camarão mantis",
+    "query": "peacock mantis shrimp Odontodactylus scyllarus",
+    "commons_file": "OdontodactylusScyllarus.jpg"
+  }
+]
