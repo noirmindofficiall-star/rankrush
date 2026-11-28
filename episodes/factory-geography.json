@@ -1,0 +1,57 @@
+{
+  "settings": {
+    "niche": "geografia",
+    "language": "pt",
+    "country": "Brasil",
+    "format": "16:9",
+    "voice": "male",
+    "duration": 25,
+    "theme": "Montanhas icônicas",
+    "brand": ""
+  },
+  "episode": {
+    "headline": "Montanhas que marcam o mundo",
+    "title": "3 montanhas icônicas que você precisa conhecer",
+    "description": "Uma viagem por três montanhas que impressionam pela história, cultura e altitude.",
+    "keywords": [
+      "montanhas famosas",
+      "Kilimanjaro",
+      "Monte Fuji",
+      "Everest"
+    ],
+    "tags": [
+      "geografia",
+      "montanhas",
+      "viagem"
+    ],
+    "hashtags": [
+      "#Geografia",
+      "#Montanhas"
+    ],
+    "sources": [
+      "https://whc.unesco.org/en/list/403/",
+      "https://whc.unesco.org/en/list/1418",
+      "https://oceanservice.noaa.gov/facts/highestpoint.html"
+    ],
+    "scenes": [
+      {
+        "label": "Kilimanjaro, Tanzânia",
+        "query": "Kilimanjaro mountain",
+        "commons_file": "Kilimanjaro (paulshaffner).jpg",
+        "narration": "Você conhece essas três montanhas? Na Tanzânia, o Kilimanjaro é o ponto mais alto da África, com quase seis mil metros."
+      },
+      {
+        "label": "Monte Fuji, Japão",
+        "query": "Mount Fuji Japan",
+        "commons_file": "Mt. Fuji.jpg",
+        "narration": "No Japão, o Monte Fuji é um símbolo cultural que inspira artistas há séculos."
+      },
+      {
+        "label": "Everest, Himalaia",
+        "query": "Everest mountain",
+        "commons_file": "Mount Everest from a plane.webm",
+        "narration": "Já o Everest é a montanha mais alta do mundo acima do nível do mar. Eu fiquei sem fôlego só de olhar! Qual delas você visitaria?"
+      }
+    ]
+  }
+}
