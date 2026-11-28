@@ -125,15 +125,21 @@ def download(candidate, stem):
                 file.write(chunk)
         command = ["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-an"]
         if candidate["kind"] == "video":
-            command += ["-t", "12", "-vf", "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+            command += ["-t", "12", "-vf", "scale=1920:1920:force_original_aspect_ratio=decrease:force_divisible_by=2,eq=contrast=1.025:saturation=1.045,unsharp=5:5:0.18", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
         else:
-            command += ["-frames:v", "1", "-vf", "scale=1600:1600:force_original_aspect_ratio=decrease", "-q:v", "3"]
+            command += ["-frames:v", "1", "-vf", "scale=1920:1920:force_original_aspect_ratio=decrease,eq=contrast=1.025:saturation=1.045,unsharp=5:5:0.18", "-q:v", "3"]
         subprocess.run(command + [str(target)], check=True, timeout=90)
         return target
     finally:
         raw.unlink(missing_ok=True)
 
 def select_media(scene, stem, used):
+    if scene.get("map_country"):
+        return {"provider": "Natural Earth", "kind": "map", "mapCountry": scene["map_country"],
+            "title": "Natural Earth country map: " + scene["label"],
+            "author": "Natural Earth contributors", "license": "Public domain",
+            "licenseUrl": "https://www.naturalearthdata.com/about/terms-of-use/",
+            "source": "https://www.naturalearthdata.com/", "changes": "Projected, colored and animated."}
     if scene.get("custom_file"):
         return custom_media(scene)
     key = os.getenv("PEXELS_API_KEY")
@@ -152,7 +158,7 @@ def select_media(scene, stem, used):
                     target = download(candidate, stem)
                     used.add(candidate["source"])
                     return {**candidate, "file": str(target.relative_to("public")),
-                        "changes": "Cropped, resized or excerpted; integrated into narrated video."}
+                        "changes": "Cropped, resized or excerpted; subtle color and sharpness correction; integrated into narrated video."}
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     print(f"Media download failed: {type(exc).__name__}")
         except (OSError, ValueError, KeyError) as exc:
