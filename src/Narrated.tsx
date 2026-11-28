@@ -1,10 +1,15 @@
 import React from "react";
-import {AbsoluteFill, Audio, Img, Video, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
+import {AbsoluteFill, Audio, Img, Video, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig, delayRender, continueRender} from "remotion";
 import {Niche, styles} from "./styles";
+import {CountryMap, Pulse} from "./MotionGraphic";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/oswald";
+import "@fontsource-variable/libre-baskerville";
 
 type Scene = {
   start: number;
-  kind: "image" | "video" | "fallback";
+  kind: "image" | "video" | "fallback" | "map";
+  mapCountry?: string;
   file?: string;
   label: string;
   rank?: number | null;
@@ -27,6 +32,10 @@ export const Narrated: React.FC<NarrationProps> = ({
   words, voice, scenes = [], audioFile = "narration.wav", niche = "rankings",
   format = "9:16", headline, brand = "RankRush",
 }) => {
+  const [fontHandle] = React.useState(() => delayRender("Loading bundled fonts"));
+  React.useEffect(() => {
+    Promise.all([document.fonts.load('700 48px "Inter Variable"'), document.fonts.load('700 48px "Oswald Variable"'), document.fonts.load('700 48px "Libre Baskerville Variable"')]).then(() => continueRender(fontHandle), () => continueRender(fontHandle));
+  }, [fontHandle]);
   const frame = useCurrentFrame();
   const {fps, durationInFrames, width, height} = useVideoConfig();
   const seconds = frame / fps;
@@ -65,6 +74,7 @@ export const Narrated: React.FC<NarrationProps> = ({
         if (end <= from) return null;
         const local = Math.max(0, frame - from);
         const zoom = interpolate(local, [0, end - from], [1, 1 + style.zoom], {extrapolateRight: "clamp"});
+        const entrance = interpolate(local, [0, 10], [0, 1], {extrapolateRight: "clamp"});
         const rank = scene.rank === undefined ? scenes.length - index : scene.rank;
         const intro = rank === null || (index === 0 && seconds < (firstSentence?.end ?? 0));
         const title = intro ? headline || words.slice(1, 3).map(w => w.text).join(" ") : scene.label;
@@ -77,18 +87,22 @@ export const Narrated: React.FC<NarrationProps> = ({
               {scene.kind === "image" && scene.file && (
                 <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`}} />
               )}
+              {scene.kind === "map" && scene.mapCountry && <CountryMap country={scene.mapCountry} accent={style.accent} shade={style.shade} />}
               {scene.kind === "fallback" && (
                 <AbsoluteFill style={{background: `linear-gradient(160deg, ${style.shade}, #101827)`, alignItems: "center", justifyContent: "center"}}>
                   <div style={{fontSize: wide ? 90 : 80, fontWeight: 800, textAlign: "center", padding: margin}}>{scene.label}</div>
                 </AbsoluteFill>
               )}
               <AbsoluteFill style={{background: "linear-gradient(180deg, rgba(0,0,0,.66) 0%, rgba(0,0,0,.10) 25%, transparent 45%, rgba(0,0,0,.45) 78%, rgba(0,0,0,.17) 100%)"}} />
+              {index > 0 && local < 7 && <AbsoluteFill style={{backgroundColor: style.shade, opacity: interpolate(local, [0, 7], [0.45, 0])}} />}
               <div style={{position: "absolute", top, left: margin, right: margin, display: "flex",
-                alignItems: "center", justifyContent: ranking ? "space-between" : "flex-start", gap: 26}}>
-                {ranking && <div style={{fontSize: wide ? 96 : 110, lineHeight: 1, fontWeight: 900,
+                alignItems: "center", justifyContent: ranking ? "space-between" : "flex-start", gap: 26,
+                opacity: entrance, transform: `translateY(${(1 - entrance) * -24}px)`}}>
+                {ranking && <div style={{fontSize: wide ? 96 : 110, lineHeight: 1, fontWeight: 700,
                     color: style.accent, letterSpacing: -5, textShadow: "0 2px 10px #000"}}>
                   {intro ? ranks : "#" + rank}
                 </div>}
+                {ranking && local < 20 && index > 0 && <div style={{position: "absolute", left: -15, top: -5, pointerEvents: "none"}}><Pulse size={115} /></div>}
                 {!ranking && <div style={{width: 9, height: wide ? 70 : 84, borderRadius: 4, backgroundColor: style.accent}} />}
                 <div style={{flex: 1, fontSize: wide ? 57 : 54, lineHeight: 1.04, fontWeight: style.weight,
                     textAlign: ranking ? "right" : "left", textTransform: niche === "historia" || niche === "historias_biblicas" ? "none" : "uppercase",
@@ -116,8 +130,8 @@ export const Narrated: React.FC<NarrationProps> = ({
           display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", padding: 16,
         }}>
           <div style={{display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "baseline",
-            gap: "6px 18px", width: "100%", minWidth: 0, fontFamily: "Arial, sans-serif",
-            fontSize: wide ? 66 : 76, lineHeight: 1.12, fontWeight: 800, textAlign: "center",
+            gap: "6px 18px", width: "100%", minWidth: 0, fontFamily: "Inter Variable, Arial, sans-serif",
+            fontSize: wide ? 64 : 72, lineHeight: 1.12, fontWeight: 800, textAlign: "center",
             textShadow: "0 2px 6px #000, 0 0 12px #000, 0 3px 14px #000"}}>
             {group.map((word, index) => (
               <span key={current.start + index} style={{display: "block", maxWidth: "100%", minWidth: 0,
