@@ -27,7 +27,7 @@ Depois que a etapa de desenvolvimento for aprovada e integrada à branch main:
 | Voz | male ou female |
 | Nome do canal | Opcional, independente do nicho |
 
-Cada nicho tem um preset de paleta, tipografia, ritmo de música e movimento de mídia. O ranking inclui numeração. Os demais modelos usam títulos de cena. O desenvolvimento de efeitos e gráficos especializados, como mapas animados, poderá ser ampliado.
+Cada nicho tem um preset de paleta, tipografia, ritmo de música e movimento de mídia. O ranking inclui numeração. Os demais modelos usam títulos de cena. As transições e os títulos têm animações de entrada. O áudio recebe normalização de volume e redução da música durante a fala. Os mapas de países podem ser gerados com dados Natural Earth e um marcador animado.
 
 O espanhol usa o modelo de voz disponível; adapte o roteiro ao país no comando editorial. A duração contempla a fala e uma pequena pausa final; o sistema ajusta a velocidade moderadamente. Se o roteiro estiver muito distante da duração desejada, peça ao assistente um roteiro mais curto ou mais longo. Não há cortes automáticos de conteúdo.
 
@@ -79,7 +79,7 @@ Entregue apenas JSON válido, sem markdown:
   ]
 }
 
-Somente para rankings, use rank para cada item; use null apenas em uma cena inicial sem posição. Pode repetir a posição em cenas consecutivas. Para outros nichos, omita rank. O número e a duração das cenas são livres dentro dos limites informados; respeite fatos e licenças.
+Somente para rankings, use rank para cada item; use null apenas em uma cena inicial sem posição. Pode repetir a posição em cenas consecutivas. Para outros nichos, omita rank. O número e a duração das cenas são livres dentro dos limites informados; respeite fatos e licenças. Para uma cena com mapa de um país, adicione map_country como código ISO numérico de três dígitos, por exemplo, \"076\" para Brasil ou \"834\" para Tanzânia. Use somente quando a cena efetivamente se refere a esse país.
 ```
 
 ## Mídia e créditos
@@ -87,6 +87,10 @@ Somente para rankings, use rank para cada item; use null apenas em uma cena inic
 O sistema busca no Wikimedia Commons e Openverse, com preferência por licenças CC BY, CC0 e domínio público. O relatório contém autor, origem, licença e alterações. Confira também os direitos indicados na fonte original, especialmente resultados do Openverse. Uma cena sem material recebe uma tela de reserva e precisa de revisão. As imagens e os vídeos aparecem em tela cheia. Os créditos ficam na descrição fornecida no arquivo de publicação.
 
 A chave do Pixabay foi cadastrada no GitHub, mas a integração está reservada para uma etapa posterior, em execução confiável. Pexels, NASA, Unsplash e geradores automáticos de imagens também podem ser adicionados futuramente. Imagens próprias ou geradas por IA podem ser incluídas no diretório public/ com uma declaração de direitos, origem e indicação de geração artificial. A inclusão automatizada desses arquivos pelo celular pode ser aprimorada.
+
+## Recursos gráficos e áudio
+
+As fontes Inter, Oswald e Libre Baskerville são distribuídas localmente com suas licenças de fonte aberta (SIL OFL) e usadas sem depender de carregamento de fontes pela internet. Lottie anima elementos vetoriais originais do projeto. Os mapas são distribuídos via world-atlas, com dados Natural Earth em domínio público. O FFmpeg aplica ajustes sutis de imagem e normaliza o áudio, com alvo de -16 LUFS e pico verdadeiro de -1,5 dBTP. As fontes de mídia continuam declaradas na descrição de publicação.
 
 ## Solução de erros
 
