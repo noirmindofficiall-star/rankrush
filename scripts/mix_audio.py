@@ -5,6 +5,7 @@ from pathlib import Path
 import wave
 import subprocess
 import re
+import hashlib
 
 import numpy as np
 
@@ -35,7 +36,7 @@ def documentary_bed(props, sr, length):
         end = min(length, round(scenes[i+1]["start"] * sr)) if i+1 < len(scenes) else length
         size = end - start
         cue = scene.get("sound", "drone")
-        if size <= 0 or cue == "silence":
+        if size <= 0 or cue == "silence" or scene.get("music_level") == "silent":
             continue
         t = np.arange(size) / sr
         envelope = np.minimum(t / .15, 1) * np.minimum((size / sr - t) / .15, 1)
@@ -54,7 +55,7 @@ def documentary_bed(props, sr, length):
         else:
             signal = (np.sin(2*np.pi*46*t) + .35*np.sin(2*np.pi*49*t)) * (.7+.3*np.sin(2*np.pi*.12*t))
             gain, pan = .022, 0
-        signal = signal * envelope * gain
+        signal = signal * envelope * gain * {"quiet":.45,"normal":1,"intense":1.25}.get(scene.get("music_level"),1)
         result[start:end, 0] = signal * math.sqrt((1-pan)/2)
         result[start:end, 1] = signal * math.sqrt((1+pan)/2)
     return result
@@ -103,6 +104,33 @@ def main():
         kick = np.sin(2 * np.pi * (52 * t + 4 * (1 - np.exp(-t * 35)))) * np.exp(-t * 25)
         hat = rng.normal(0, 1, size) * np.exp(-t * 65)
         music[begin:begin+size] += (0.48 * tone + 0.25 * kick + 0.055 * hat)
+    # Shape the original score by narrative role; retain word-level cue timing.
+    scenes = props.get("scenes", [])
+    gain_points = [0]
+    gain_values = [1.0]
+    levels = {"hook":1.05,"explanation":.68,"reveal":1.18,"humor":.7,"suspense":.25,"closing":.75}
+    overrides = {"quiet":.3,"normal":.75,"intense":1.2,"silent":0}
+    for scene in scenes:
+        offset = min(length-1, max(0, int(scene["start"]*sr)))
+        gain = overrides.get(scene.get("music_level"),levels.get(scene.get("beat"),.8))
+        if offset == gain_points[-1]:
+            gain_values[-1] = gain
+        else:
+            gain_points.extend([max(gain_points[-1],offset-int(.25*sr)),offset])
+            gain_values.extend([gain_values[-1],gain])
+    gain_points.append(length)
+    gain_values.append(gain_values[-1])
+    music *= np.interp(np.arange(length),gain_points,gain_values)
+    # Detect actual beat positions for the editorial report; the exact scene cue is not moved.
+    beat_report = []
+    try:
+        import librosa
+        excerpt = music[:min(length,sr*60)]
+        _, beats = librosa.beat.beat_track(y=excerpt, sr=sr, units="time")
+        beat_report = [round(float(x),3) for x in beats]
+    except Exception as error:
+        print("Beat analysis unavailable:",type(error).__name__)
+    Path("out/music-beats.json").write_text(json.dumps({"plannedBPM":tempo,"detectedBeatSeconds":beat_report,"analysisSeconds":min(length/sr,60)},indent=2),encoding="utf-8")
     # Short original ascending accent at rank changes.
     effects = np.zeros(length, dtype=np.float32)
     for scene in props.get("scenes", []):
@@ -121,6 +149,17 @@ def main():
         else:
             effect = np.sin(2*np.pi*(420*t+1100*t*t)) * np.sin(np.pi*t/.28)**2
         effects[offset:offset+size] += effect
+    # Stable three-note motif for a named channel, with restrained volume.
+    if props.get("brand") and props.get("niche") != "terror_misterios":
+        digest = hashlib.sha256(props["brand"].casefold().encode()).digest()
+        for i, byte in enumerate(digest[:3]):
+            start = int(i*.12*sr)
+            size = min(int(.19*sr), length-start)
+            if size <= 0:
+                continue
+            t = np.arange(size)/sr
+            hz = 220*2**((byte%12)/12)
+            effects[start:start+size] += .3*np.sin(2*np.pi*hz*t)*np.sin(np.pi*t/.19)**2
     voice_rms = float(np.sqrt(np.mean(narration ** 2)))
     voice_gain = min(0.20 / max(voice_rms, 0.001), 0.88 / max(float(np.max(np.abs(narration))), 0.001))
     spoken *= voice_gain
