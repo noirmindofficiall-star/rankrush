@@ -32,3 +32,26 @@ Gráficos opcionais: graphic = {"type":"counter","title":"População","value":1
 A seleção de mídia compara até três candidatos por fonte, prioriza resolução, enquadramento, contraste/nitidez e título, e evita imagens quase idênticas. A avaliação é heurística; confirme o conteúdo antes de publicar.
 
 O artefato final inclui thumbnail.jpg e quality-report.json, com alertas de mídia, sincronização, decodificação e volume. Os gráficos e fontes devem ser fornecidos pelo pacote editorial com dados verificados.
+
+## Realismo e direção avançada
+
+Cada cena aceita enhance (natural, off, restore, depth, restore_depth), shot (auto,
+wide, medium, close, detail), focal_point [x,y] de 0 a 1, lighting (natural, soft,
+dramatic, documentary), visual_anchor (trecho exato da própria narração), music_level
+(auto, quiet, normal, intense, silent), e meme_text (somente beat humor; texto original).
+A seleção de foco usa OpenCV. A correção padrão é discreta, com restauração e
+profundidade por IA apenas quando solicitadas. Até oito operações de IA por episódio,
+em CPU. Para documentários de fatos reais, preserve detalhes originais e prefira
+enhance natural ou off. Revise qualquer imagem alterada antes de publicar.
+
+Os modelos opcionais são U2NETP via rembg/ONNX Runtime, Depth Anything V2 Small
+Apache-2.0, e Real-ESRGAN compact (realesr-general-x4v3 oficial, BSD-3-Clause).
+Modelos são baixados somente quando necessários. Licenças:
+https://github.com/xuebinqin/U-2-Net
+https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+https://github.com/xinntao/Real-ESRGAN
+
+O pacote editorial aceita preview_only: true para renderizar um MP4 a 50% da resolução,
+com nome preview.mp4. Retire a opção ou defina false para gerar o MP4 final.
+A saída inclui storyboard.jpg, storyboard.json e music-beats.json. A prévia e
+a versão final são execuções independentes: a disponibilidade da mídia/voz pode variar.

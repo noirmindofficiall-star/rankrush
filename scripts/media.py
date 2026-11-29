@@ -246,11 +246,11 @@ def main():
     used = set()
     fingerprints = set()
     for index, scene in enumerate(scenes):
-        start = scene["startWord"] if "startWord" in scene else starts[scene["sentence"]]
+        start = scene.get("visualStartWord", scene["startWord"]) if "startWord" in scene else starts[scene["sentence"]]
         scene["documentary"] = "sound" in scene
         media = select_media(scene, directory / f"scene-{index}", used, fingerprints)
         results.append({**media, "query": scene["query"], "start": 0 if index == 0 else words[start]["start"],
-            **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route") if key in scene},
+            **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor") if key in scene},
             "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {})})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")

@@ -16,6 +16,11 @@ type Scene = {
   transition?: "cut" | "fade" | "flash" | "wipe";
   caption?: "off" | "plain" | "highlight";
   foregroundFile?: string;
+  focalPoint?: [number, number];
+  depthStrength?: number;
+  lighting?: "natural" | "soft" | "dramatic" | "documentary";
+  shot?: "auto" | "wide" | "medium" | "close" | "detail";
+  memeText?: string;
   still?: boolean;
   overlay?: string;
   file?: string;
@@ -85,9 +90,12 @@ export const Narrated: React.FC<NarrationProps> = ({
         if (end <= from) return null;
         const local = Math.max(0, frame - from);
         const motion = scene.camera ?? "push";
-        const progress = Math.min(1, local/(end-from));
-        const zoom = scene.still || motion === "still" ? 1 : motion === "pull" ? 1+style.zoom*(1-progress) : motion === "pan" ? 1.12 : motion === "depth" ? 1.13+progress*.05 : 1+style.zoom*progress;
-        const move = motion === "pan" ? (progress-.5)*width*.06 : motion === "depth" ? (progress-.5)*width*.035 : 0;
+        const linear = Math.min(1, local/(end-from));
+        const progress = linear*linear*(3-2*linear);
+        const position = scene.focalPoint ? `${Math.min(.85,Math.max(.15,scene.focalPoint[0]))*100}% ${Math.min(.85,Math.max(.15,scene.focalPoint[1]))*100}%` : "50% 50%";
+        const framing = scene.shot === "close" ? 1.1 : scene.shot === "detail" ? 1.17 : 1;
+        const zoom = framing * (scene.still || motion === "still" ? 1 : motion === "pull" ? 1+style.zoom*(1-progress) : motion === "pan" ? 1.12 : motion === "depth" ? 1.13+progress*.05 : 1+style.zoom*progress);
+        const move = motion === "pan" && !scene.still ? (progress-.5)*width*.04 : motion === "depth" && !scene.still ? (progress-.5)*width*(scene.depthStrength ?? .02) : 0;
         const filter = documentary ? "saturate(.48) sepia(.23) brightness(.79) contrast(.94) blur(.38px)" : niche === "luxo" ? "saturate(.8) contrast(1.1) sepia(.08)" : niche === "historia" ? "saturate(.77) sepia(.12)" : "contrast(1.02) saturate(1.04)";
         const transition = scene.transition ?? (documentary ? "cut" : "fade");
         const entrance = interpolate(local, [0, 10], [0, 1], {extrapolateRight: "clamp"});
@@ -98,12 +106,12 @@ export const Narrated: React.FC<NarrationProps> = ({
           <Sequence key={index} from={from} durationInFrames={end - from}>
             <AbsoluteFill style={{background: scene.kind === "black" ? "#000" : style.shade, overflow: "hidden"}}>
               {scene.kind === "video" && scene.file && (
-                <Video src={staticFile(scene.file)} muted loop style={{width: "100%", height: "100%", objectFit: "cover", filter, transform: `scale(${zoom}) translateX(${move}px)`}} />
+                <Video src={staticFile(scene.file)} muted loop style={{width: "100%", height: "100%", objectFit: "cover", objectPosition:position, transformOrigin:position, filter, transform: `scale(${zoom}) translateX(${move}px)`}} />
               )}
               {scene.kind === "image" && scene.file && (
-                <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover", filter, transform: `scale(${zoom}) translateX(${move}px)`}} />
+                <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover", objectPosition:position, transformOrigin:position, filter, transform: `scale(${zoom}) translateX(${move}px)`}} />
               )}
-              {scene.kind === "image" && scene.foregroundFile && <Img src={staticFile(scene.foregroundFile)} style={{position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", filter, transform:`scale(${zoom+progress*.075}) translateX(${-move*2}px)`}} />}
+              {scene.kind === "image" && scene.foregroundFile && <Img src={staticFile(scene.foregroundFile)} style={{position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:position, transformOrigin:position, filter, transform:`scale(${zoom+progress*(scene.depthStrength ?? .025)}) translateX(${-move*.6}px)`}} />}
               {scene.kind === "map" && scene.mapCountry && <CountryMap country={scene.mapCountry} accent={style.accent} shade={style.shade} route={scene.route} />}
               {scene.kind === "fallback" && (
                 <AbsoluteFill style={{background: `linear-gradient(160deg, ${style.shade}, #101827)`, alignItems: "center", justifyContent: "center"}}>
@@ -117,6 +125,8 @@ export const Narrated: React.FC<NarrationProps> = ({
               </>}
               {documentary && scene.overlay && <AbsoluteFill style={{alignItems:"center", justifyContent:"center", padding:margin, textAlign:"center", fontSize:wide ? 58 : 48, color:style.accent, textShadow:"0 2px 8px black", opacity:entrance}}>{scene.overlay}</AbsoluteFill>}
               {index > 0 && transition !== "cut" && local < 9 && <AbsoluteFill style={{backgroundColor:transition === "flash" ? "#fff" : style.shade, opacity:transition === "wipe" ? 1 : interpolate(local,[0,9],[transition === "flash" ? .45 : .8,0]), transform:transition === "wipe" ? `translateX(${local/9*100}%)` : undefined}} />}
+              {scene.kind !== "black" && scene.lighting && scene.lighting !== "natural" && <AbsoluteFill style={{pointerEvents:"none", background:scene.lighting === "soft" ? "radial-gradient(ellipse at 30% 20%,rgba(255,230,200,.15),transparent 60%)" : scene.lighting === "dramatic" ? "linear-gradient(120deg,rgba(0,0,0,.23),transparent 55%,rgba(0,0,0,.30))" : "radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.24))"}}/>}
+              {scene.memeText && <div style={{position:"absolute",left:margin,right:margin,top:height*.42,textAlign:"center",fontSize:wide ? 62 : 58,fontWeight:800,overflowWrap:"anywhere",textShadow:"0 3px 6px #000,0 0 22px #000",opacity:entrance,color:"white"}}>{scene.memeText}</div>}
               {scene.graphic && <EditorialGraphic graphic={scene.graphic} accent={style.accent} shade={style.shade} />}
               {!documentary && <div style={{position: "absolute", top, left: margin, right: margin, display: "flex",
                 alignItems: "center", justifyContent: ranking ? "space-between" : "flex-start", gap: 26,

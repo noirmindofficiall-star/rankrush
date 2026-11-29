@@ -44,7 +44,10 @@
         },
         "beat": "reveal",
         "sound": "whistle_near",
-        "pause_after": 1
+        "pause_after": 1,
+        "visual_anchor": "two flashes",
+        "shot": "close",
+        "lighting": "dramatic"
       },
       {
         "label": "Silence",
@@ -55,6 +58,7 @@
         "caption": "off",
         "pause_after": 1
       }
-    ]
+    ],
+    "preview_only": true
   }
 }
