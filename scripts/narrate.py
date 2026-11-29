@@ -1,5 +1,6 @@
 """Generate a narration and word timing from a chosen demo script."""
 import argparse
+import os
 import json
 import math
 from pathlib import Path
@@ -10,7 +11,7 @@ import re
 import subprocess
 
 import numpy as np
-from kokoro import KPipeline
+from gemini_tts import synthesize, MODEL
 from faster_whisper import WhisperModel
 
 DEMOS = {
@@ -71,6 +72,8 @@ def main():
     parser.add_argument("--script", type=Path)
     parser.add_argument("--gender", choices=["male", "female"], default="male")
     parser.add_argument("--target-seconds", type=float)
+    parser.add_argument("--provider", choices=["auto", "gemini", "kokoro"], default=os.environ.get("RR_TTS_PROVIDER", "auto"))
+    parser.add_argument("--country", default="")
     args = parser.parse_args()
     code, voice, text = DEMOS[args.language]
     if args.gender == "female":
@@ -82,20 +85,32 @@ def main():
     public = Path("public")
     public.mkdir(exist_ok=True)
     audio = public / "narration.wav"
-    pipeline = KPipeline(lang_code=code, device="cpu")
-    chunks = []
-    for _, _, samples in pipeline(text, voice=voice, speed=1.0):
-        chunks.append(samples.detach().cpu().numpy())
-        chunks.append(np.zeros(3600, dtype=np.float32))
-    if not chunks:
-        raise RuntimeError("Kokoro returned no audio.")
-    samples = np.concatenate(chunks)
-    if not np.isfinite(samples).all() or not np.any(samples):
-        raise RuntimeError("Invalid audio.")
-    with wave.open(str(audio), "wb") as wav:
-        wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
-        wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
-    duration = len(samples) / 24000
+    provider = args.provider
+    if provider == "auto":
+        provider = "gemini" if os.environ.get("GEMINI_API_KEY", "").strip() else "kokoro"
+    if provider == "gemini":
+        voice = synthesize(text, args.language, args.gender, args.country, audio)
+    else:
+        from kokoro import KPipeline
+        pipeline = KPipeline(lang_code=code, device="cpu")
+        chunks = []
+        for _, _, samples in pipeline(text, voice=voice, speed=1.0):
+            chunks.append(samples.detach().cpu().numpy())
+            chunks.append(np.zeros(3600, dtype=np.float32))
+        if not chunks:
+            raise RuntimeError("Kokoro returned no audio.")
+        samples = np.concatenate(chunks)
+        if not np.isfinite(samples).all() or not np.any(samples):
+            raise RuntimeError("Invalid audio.")
+        with wave.open(str(audio), "wb") as wav:
+            wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+            wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
+        duration = len(samples) / 24000
+    with wave.open(str(audio), "rb") as wav:
+        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
+        duration = wav.getnframes() / wav.getframerate()
+    if not duration or not np.any(samples):
+        raise RuntimeError("Narration is empty or silent.")
     if args.target_seconds:
         target = args.target_seconds - 0.5
         rate = duration / target
@@ -129,6 +144,7 @@ def main():
     Path("out/narration-report.json").write_text(json.dumps({
         "script": text, "transcript": recognized, "similarity": score,
         "durationSeconds": duration, "voice": voice, "language": args.language,
+        "provider": provider, "model": MODEL if provider == "gemini" else "kokoro",
         "words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Voice {voice}: {duration:.2f}s; word-match similarity {score:.2f}")
 
