@@ -163,6 +163,21 @@ def relevance(candidate, query):
     words = tokens(query)
     return 12 * len(words & tokens(candidate["title"])) / max(1, len(words))
 
+def generated_media(scene, stem):
+    from generate_image import generate_scene_image
+    target = stem.with_name(stem.name + "-ai").with_suffix(".jpg")
+    candidate = generate_scene_image(scene, target)
+    candidate["quality"] = assess_visual(target, scene.get("format"), scene.get("documentary", False))
+    return candidate
+
+def try_generate(scene, stem):
+    try:
+        return generated_media(scene, stem)
+    except Exception as error:
+        scene["aiGenerationFailed"] = type(error).__name__
+        print("Local AI image generation unavailable:", type(error).__name__)
+        return None
+
 def select_media(scene, stem, used, fingerprints=None):
     fingerprints = fingerprints if fingerprints is not None else set()
 
@@ -183,6 +198,10 @@ def select_media(scene, stem, used, fingerprints=None):
             result["foregroundFile"] = str(layer.relative_to("public"))
         result["quality"] = assess_visual(Path("public") / result["file"], scene.get("format"), scene.get("documentary", False))
         return result
+    if scene.get("ai_prompt") and scene.get("ai_mode") == "generate":
+        generated = try_generate(scene, stem)
+        if generated:
+            return generated
     key = os.getenv("PEXELS_API_KEY")
     sources = [lambda: pexels_media(scene, key)] if key and not scene.get("documentary") else []
     if scene.get("provider") == "openverse":
@@ -229,6 +248,10 @@ def select_media(scene, stem, used, fingerprints=None):
             fingerprints.add(quality["fingerprint"])
             return {**candidate, "file": str(target.relative_to("public")), "quality": quality,
                 "changes": "Cropped, resized or excerpted; subtle color and sharpness correction; integrated into narrated video."}
+    if scene.get("ai_prompt") and scene.get("ai_mode") == "fallback":
+        generated = try_generate(scene, stem)
+        if generated:
+            return generated
     return {"provider": "RankRush", "kind": "fallback", "title": scene["query"],
         "reason": "No verified licensed media found"}
 
@@ -250,7 +273,7 @@ def main():
         scene["documentary"] = "sound" in scene
         media = select_media(scene, directory / f"scene-{index}", used, fingerprints)
         results.append({**media, "query": scene["query"], "start": 0 if index == 0 else words[start]["start"],
-            **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor") if key in scene},
+            **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor", "aiGenerationFailed") if key in scene},
             "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {})})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
