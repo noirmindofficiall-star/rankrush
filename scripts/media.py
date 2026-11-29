@@ -8,6 +8,7 @@ import re
 import subprocess
 import urllib.parse
 import urllib.request
+import numpy as np
 
 API = "https://commons.wikimedia.org/w/api.php"
 AGENT = "RankRush/0.1 (https://github.com/noirmindofficiall-star/rankrush)"
@@ -60,7 +61,7 @@ def commons_media(scene):
 def pexels_media(scene, key):
     headers = {"Authorization": key}
     data = get_json("https://api.pexels.com/v1/videos/search",
-        {"query": scene["query"], "per_page": 5, "orientation": "portrait"}, headers)
+        {"query": scene["query"], "per_page": 5, "orientation": "landscape" if scene.get("format") == "16:9" else "portrait"}, headers)
     for video in data.get("videos", []):
         candidates = [f for f in video.get("video_files", []) if f.get("file_type") == "video/mp4" and 0 < (f.get("width") or 0) <= 1080]
         if candidates:
@@ -133,7 +134,38 @@ def download(candidate, stem):
     finally:
         raw.unlink(missing_ok=True)
 
-def select_media(scene, stem, used):
+def assess_visual(path, fmt, documentary=False):
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=width,height", "-of", "json", str(path)],
+        capture_output=True, text=True, check=True, timeout=20)
+    stream = json.loads(probe.stdout)["streams"][0]
+    width, height = stream["width"], stream["height"]
+    frame = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1",
+        "-vf", "scale=64:64,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=20)
+    pixels = np.frombuffer(frame.stdout, dtype=np.uint8).reshape(64, 64).astype(np.float32)
+    sharpness = float(np.mean(np.abs(np.diff(pixels, axis=0))) + np.mean(np.abs(np.diff(pixels, axis=1))))
+    brightness = float(pixels.mean())
+    aspect = 16/9 if fmt == "16:9" else 9/16
+    crop = min((width/height)/aspect, aspect/(width/height))
+    score = 35 * min(width/1080, height/1080, 1) + 25 * crop + min(sharpness, 30)
+    if brightness < (15 if documentary else 32) or brightness > 240:
+        score -= 25
+    if sharpness < 2:
+        score -= 25
+    small = pixels.reshape(8,8,8,8).mean(axis=(1,3))
+    fingerprint = "".join("1" if x >= small.mean() else "0" for x in small.flat)
+    return {"width": width, "height": height, "brightness": round(brightness, 2),
+            "sharpness": round(sharpness, 2), "cropRetention": round(crop, 3),
+            "score": round(score, 2), "fingerprint": fingerprint}
+
+def relevance(candidate, query):
+    tokens = lambda value: set(re.findall(r"\w{3,}", value.casefold()))
+    words = tokens(query)
+    return 12 * len(words & tokens(candidate["title"])) / max(1, len(words))
+
+def select_media(scene, stem, used, fingerprints=None):
+    fingerprints = fingerprints if fingerprints is not None else set()
+
     if scene.get("black"):
         return {"provider": "RankRush", "kind": "black", "title": scene["label"]}
     if scene.get("map_country"):
@@ -143,7 +175,14 @@ def select_media(scene, stem, used):
             "licenseUrl": "https://www.naturalearthdata.com/about/terms-of-use/",
             "source": "https://www.naturalearthdata.com/", "changes": "Projected, colored and animated."}
     if scene.get("custom_file"):
-        return custom_media(scene)
+        result = custom_media(scene)
+        if scene.get("foreground_file"):
+            layer = Path("public") / scene["foreground_file"]
+            if not layer.resolve().is_relative_to(Path("public").resolve()) or not layer.is_file() or layer.suffix.lower() not in (".png", ".webp"):
+                raise ValueError("Invalid depth foreground")
+            result["foregroundFile"] = str(layer.relative_to("public"))
+        result["quality"] = assess_visual(Path("public") / result["file"], scene.get("format"), scene.get("documentary", False))
+        return result
     key = os.getenv("PEXELS_API_KEY")
     sources = [lambda: pexels_media(scene, key)] if key and not scene.get("documentary") else []
     if scene.get("provider") == "openverse":
@@ -155,18 +194,41 @@ def select_media(scene, stem, used):
         sources.append(lambda: pexels_media(scene, key))
     for source in sources:
         try:
+            best = None
+            attempts = 0
             for candidate in source():
                 if candidate["source"] in used:
                     continue
+                attempts += 1
+                if attempts > 3:
+                    break
                 try:
-                    target = download(candidate, stem)
-                    used.add(candidate["source"])
-                    return {**candidate, "file": str(target.relative_to("public")),
-                        "changes": "Cropped, resized or excerpted; subtle color and sharpness correction; integrated into narrated video."}
+                    target = download(candidate, stem.with_name(stem.name + f"-{attempts}"))
+                    quality = assess_visual(target, scene.get("format"), scene.get("documentary", False))
+                    fingerprint = quality["fingerprint"]
+                    if any(sum(a != b for a,b in zip(fingerprint, old)) <= 3 for old in fingerprints):
+                        target.unlink(missing_ok=True)
+                        continue
+                    score = quality["score"] + relevance(candidate, scene["query"])
+                    explicit = scene.get("commons_file")
+                    if explicit and candidate["title"].removeprefix("File:").replace("_", " ").casefold() == explicit.replace("_", " ").casefold():
+                        score += 1000
+                    if best is None or score > best[0]:
+                        if best:
+                            best[1].unlink(missing_ok=True)
+                        best = (score, target, candidate, quality)
+                    else:
+                        target.unlink(missing_ok=True)
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     print(f"Media download failed: {type(exc).__name__}")
         except (OSError, ValueError, KeyError) as exc:
             print(f"Media source unavailable: {type(exc).__name__}")
+        if best:
+            _, target, candidate, quality = best
+            used.add(candidate["source"])
+            fingerprints.add(quality["fingerprint"])
+            return {**candidate, "file": str(target.relative_to("public")), "quality": quality,
+                "changes": "Cropped, resized or excerpted; subtle color and sharpness correction; integrated into narrated video."}
     return {"provider": "RankRush", "kind": "fallback", "title": scene["query"],
         "reason": "No verified licensed media found"}
 
@@ -182,12 +244,13 @@ def main():
     directory.mkdir(parents=True, exist_ok=True)
     results = []
     used = set()
+    fingerprints = set()
     for index, scene in enumerate(scenes):
         start = scene["startWord"] if "startWord" in scene else starts[scene["sentence"]]
         scene["documentary"] = "sound" in scene
-        media = select_media(scene, directory / f"scene-{index}", used)
-        results.append({**media, "query": scene["query"], "start": 0 if index == 0 and scene.get("documentary") else words[start]["start"],
-            **{key: scene[key] for key in ("still", "overlay", "sound") if key in scene},
+        media = select_media(scene, directory / f"scene-{index}", used, fingerprints)
+        results.append({**media, "query": scene["query"], "start": 0 if index == 0 else words[start]["start"],
+            **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route") if key in scene},
             "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {})})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
