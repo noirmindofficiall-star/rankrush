@@ -73,6 +73,7 @@ on:
       - 'package.json'
       - 'tsconfig.json'
       - 'requirements-visual*.txt'
+      - 'requirements-generation*.txt'
       - '.github/workflows/factory.yml'
 
 permissions:
@@ -85,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: ${{ fromJSON(github.event_name == 'pull_request' && '["ranking","geography","curiosity","professional"]' || '["manual"]') }}
+        case: ${{ fromJSON(github.event_name == 'pull_request' && '["ranking","geography","curiosity","professional","generated"]' || '["manual"]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
@@ -110,6 +111,17 @@ jobs:
           if python -c 'import json,os,sys; data=json.loads(os.environ.get("RR_PACKAGE") or "{}"); scenes=data.get("scenes",[]); sys.exit(0 if os.environ.get("RR_CASE")=="professional" or any(s.get("enhance") in ("restore","depth","restore_depth") or s.get("camera")=="depth" for s in scenes) else 1)'; then
             python -m pip install torchvision --index-url https://download.pytorch.org/whl/cpu
             python -m pip install -r requirements-visual-ai.txt
+          fi
+      - name: Install optional CPU image generator
+        env:
+          RR_CASE: ${{ matrix.case }}
+          RR_PACKAGE: ${{ inputs.package }}
+        run: |
+          if python -c 'import json,os,sys; data=json.loads(os.environ.get("RR_PACKAGE") or "{}"); scenes=data.get("scenes",[]); sys.exit(0 if os.environ.get("RR_CASE")=="generated" or any(s.get("ai_prompt") for s in scenes) else 1)'; then
+            python -m pip install -r requirements-generation.txt
+            if python -c 'import json,os,sys; data=json.loads(os.environ.get("RR_PACKAGE") or "{}"); sys.exit(0 if any(s.get("ai_model") in ("sd15_openvino","dreamshaper") for s in data.get("scenes",[])) else 1)'; then
+              python -m pip install -r requirements-generation-ov.txt
+            fi
           fi
       - name: Exercise local image models
         if: github.event_name == 'pull_request' && matrix.case == 'professional'
@@ -168,6 +180,9 @@ jobs:
             out/quality-report.json
           if-no-files-found: error
           retention-days: 7
+      - name: Check generated media provenance
+        if: github.event_name == 'pull_request' && matrix.case == 'generated'
+        run: python -c 'import json; d=json.load(open("out/media-credits.json")); assert any(s.get("aiGenerated") and s.get("model")=="sd15_lcm" for s in d), d'
       - name: Check integration test media
         if: github.event_name == 'pull_request'
         run: python -c 'import json; scenes=json.load(open("out/media-credits.json")); assert all(s["kind"]!="fallback" for s in scenes), scenes'
