@@ -52,6 +52,11 @@ on:
         type: string
         required: false
         default: RankRush
+      tts_provider:
+        description: Motor de voz (auto usa Gemini se a chave estiver configurada)
+        type: choice
+        default: auto
+        options: [auto, gemini, kokoro]
       package:
         description: Cole o JSON do roteiro e pacote editorial
         required: true
@@ -110,6 +115,8 @@ jobs:
           RR_VOICE: ${{ inputs.voice }}
           RR_BRAND: ${{ inputs.brand }}
           RR_PACKAGE: ${{ inputs.package }}
+          RR_TTS_PROVIDER: ${{ inputs.tts_provider }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python scripts/episode.py
       - name: Check TypeScript and render
         run: |
