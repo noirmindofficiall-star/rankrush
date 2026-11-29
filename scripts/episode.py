@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -42,6 +43,27 @@ def editorial_direction(scene, index, count, terror):
             raise ValueError(f"Invalid {key}")
     if terror and "camera" not in scene:
         result["camera"] = "still" if scene.get("still") else "push"
+    result["enhance"] = scene.get("enhance", "depth" if result["camera"] == "depth" else "natural")
+    result["lighting"] = scene.get("lighting", "natural")
+    result["shot"] = scene.get("shot", "auto")
+    result["music_level"] = scene.get("music_level", "auto")
+    for key, choices in {
+        "enhance": ("off", "natural", "restore", "depth", "restore_depth"),
+        "lighting": ("natural", "soft", "dramatic", "documentary"),
+        "shot": ("auto", "wide", "medium", "close", "detail"),
+        "music_level": ("auto", "quiet", "normal", "intense", "silent"),
+    }.items():
+        if result[key] not in choices:
+            raise ValueError(f"Invalid {key}")
+    if "meme_text" in scene:
+        if role != "humor":
+            raise ValueError("meme_text requires a humor beat")
+        result["memeText"] = text(scene["meme_text"], "meme text", 85)
+    if "focal_point" in scene:
+        point = scene["focal_point"]
+        if not isinstance(point, list) or len(point) != 2 or any(type(x) not in (int, float) or not 0 <= x <= 1 for x in point):
+            raise ValueError("focal_point requires two normalized coordinates")
+        result["focalPoint"] = point
     if "graphic" in scene:
         graphic = scene["graphic"]
         if not isinstance(graphic, dict) or graphic.get("type") not in ("counter", "bars", "timeline"):
@@ -108,6 +130,9 @@ def validate(settings, episode):
     sources = strings(episode.get("sources", []), "sources", 30)
     if any(not url.startswith("https://") for url in sources):
         raise ValueError("Factual sources must be HTTPS links")
+    preview = episode.get("preview_only", False)
+    if type(preview) is not bool:
+        raise ValueError("preview_only must be boolean")
     scenes = episode["scenes"]
     if not isinstance(scenes, list) or not 2 <= len(scenes) <= (100 if terror else 30):
         raise ValueError("Invalid scene count")
@@ -121,6 +146,18 @@ def validate(settings, episode):
         query = text(scene.get("query", "black") if terror and scene.get("black") else scene["query"], f"scene {index+1} query", 150)
         item = {"label": label, "query": query, "startWord": start_word, "format": fmt,
                 **editorial_direction(scene, index, len(scenes), terror)}
+        if "visual_anchor" in scene:
+            anchor = text(scene["visual_anchor"], "visual anchor", 100)
+            normalize = lambda word: re.sub(r"[^\w]", "", word.casefold())
+            phrase = [normalize(word) for word in anchor.split()]
+            tokens = [normalize(word) for word in narration.split()]
+            matches = [j for j in range(len(tokens)-len(phrase)+1) if tokens[j:j+len(phrase)] == phrase]
+            if not matches or any(not word for word in phrase):
+                raise ValueError(f"Scene {index+1}: visual anchor must occur in narration")
+            if index == 0 and matches[0] != 0:
+                raise ValueError("Opening visual anchor must start the narration")
+            item["visualStartWord"] = start_word + matches[0]
+            item["visualAnchor"] = anchor
         if terror:
             for key in ("black", "still"):
                 if key in scene and type(scene[key]) is not bool:
@@ -161,7 +198,7 @@ def validate(settings, episode):
     if len(script) > 7000:
         raise ValueError("Narration exceeds 7000 characters")
     return {"niche": niche, "language": language, "format": fmt, "voice": gender,
-            "duration": duration, "theme": theme, "country": country, "brand": brand,
+            "previewOnly": preview, "duration": duration, "theme": theme, "country": country, "brand": brand,
             "headline": headline, "title": title, "description": description, "keywords": keywords,
             "tags": tags, "hashtags": hashtags, "sources": sources, "script": script, "scenes": media}
 
@@ -197,6 +234,7 @@ def main():
     props = json.loads(props_path.read_text(encoding="utf-8"))
     props.update({key: data[key] for key in ("niche", "format", "headline", "brand")})
     props_path.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
+    run_python("scripts/visual_enhance.py")
     run_python("scripts/mix_audio.py")
     credits = (out / "media-credits.txt").read_text(encoding="utf-8")
     audio = (out / "audio-credits.txt").read_text(encoding="utf-8")
@@ -208,6 +246,8 @@ def main():
         notes.append("Check the original source page for Openverse assets before publication.")
     if any(scene.get("aiGenerated") for scene in media):
         notes.append("Check whether the platform requires a synthetic-media disclosure.")
+    if data.get("previewOnly"):
+        notes.append("Preview render only; render the final full-resolution version before publishing.")
     if not data["sources"]:
         notes.append("No factual source links supplied. Verify facts before publication.")
     description = "\n\n".join([
