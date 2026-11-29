@@ -45,7 +45,9 @@ def pipeline_for(name):
     torch.set_num_threads(min(4, os.cpu_count() or 1))
     if name in OV_MODELS:
         from optimum.intel.openvino import OVDiffusionPipeline
-        _loaded_pipe = OVDiffusionPipeline.from_pretrained(MODELS[name][0], device="CPU")
+        from diffusers.pipelines.stable_diffusion.safety_checker import StableDiffusionSafetyChecker
+        checker = StableDiffusionSafetyChecker.from_pretrained(BASE, subfolder="safety_checker", use_safetensors=True)
+        _loaded_pipe = OVDiffusionPipeline.from_pretrained(MODELS[name][0], device="CPU", safety_checker=checker)
         _loaded_name = name
         return _loaded_pipe
     if name == "controlnet":
@@ -59,7 +61,8 @@ def pipeline_for(name):
     if name == "ip_adapter":
         pipe.load_ip_adapter("h94/IP-Adapter",subfolder="models",weight_name="ip-adapter_sd15.safetensors")
         pipe.set_ip_adapter_scale(.55)
-    pipe.enable_attention_slicing()
+    if name != "ip_adapter":
+        pipe.enable_attention_slicing()
     pipe.set_progress_bar_config(disable=True)
     _loaded_pipe = pipe.to("cpu")
     _loaded_name = name
