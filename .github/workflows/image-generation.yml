@@ -1,0 +1,44 @@
+name: RankRush - Testar geradores de imagem CPU
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/generate_image.py'
+      - 'requirements-generation*.txt'
+      - '.github/workflows/image-generation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inference:
+    name: image (${{ matrix.model }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [sd15_lcm, sd15_openvino, dreamshaper, ssd1b, controlnet, ip_adapter]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install CPU dependencies
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-generation.txt opencv-python-headless==4.11.0.86
+          if [ "$MODEL" = sd15_openvino ] || [ "$MODEL" = dreamshaper ]; then
+            python -m pip install -r requirements-generation-ov.txt
+          fi
+      - name: Generate actual test image
+        env:
+          MODEL: ${{ matrix.model }}
+        run: python scripts/generate_image.py --test "$MODEL"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: image-${{ matrix.model }}
+          path: out/generation-test/
+          if-no-files-found: error
+          retention-days: 7
