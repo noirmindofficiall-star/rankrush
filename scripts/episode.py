@@ -64,6 +64,24 @@ def editorial_direction(scene, index, count, terror):
         if not isinstance(point, list) or len(point) != 2 or any(type(x) not in (int, float) or not 0 <= x <= 1 for x in point):
             raise ValueError("focal_point requires two normalized coordinates")
         result["focalPoint"] = point
+    if "ai_prompt" in scene:
+        if scene.get("black") or scene.get("map_country") or scene.get("custom_file"):
+            raise ValueError("AI scene cannot also specify black screen, map or custom visual")
+        result["ai_prompt"] = text(scene["ai_prompt"], "AI visual prompt", 950)
+        result["ai_mode"] = scene.get("ai_mode", "fallback")
+        result["ai_model"] = scene.get("ai_model", "sd15_lcm")
+        if result["ai_mode"] not in ("fallback", "generate"):
+            raise ValueError("Invalid AI visual mode")
+        if result["ai_model"] not in ("sd15_lcm", "sd15_openvino", "dreamshaper", "ssd1b", "controlnet", "ip_adapter"):
+            raise ValueError("Invalid AI image model")
+        seed = scene.get("ai_seed", index+314159)
+        if type(seed) is not int or not 0 <= seed < 2**32:
+            raise ValueError("AI seed must be an unsigned 32-bit integer")
+        result["ai_seed"] = seed
+        if result["ai_model"] in ("controlnet", "ip_adapter"):
+            result["ai_reference"] = text(scene["ai_reference"], "reference image", 200)
+            result["ai_reference_credit"] = text(scene["ai_reference_credit"], "reference credit", 250)
+            result["ai_reference_rights"] = text(scene["ai_reference_rights"], "reference rights", 150)
     if "graphic" in scene:
         graphic = scene["graphic"]
         if not isinstance(graphic, dict) or graphic.get("type") not in ("counter", "bars", "timeline"):
@@ -194,6 +212,8 @@ def validate(settings, episode):
         start_word += len(narration.split())
     if niche == "rankings" and (not ranks or list(dict.fromkeys(ranks)) != list(range(max(ranks), 0, -1)) or ranks != sorted(ranks, reverse=True)):
         raise ValueError("Ranking scenes must count down consecutively to number one")
+    if sum("ai_prompt" in scene for scene in media) > 4:
+        raise ValueError("Use at most four generated-image scenes per episode on the free CPU runner")
     script = " ".join(script_parts)
     if len(script) > 7000:
         raise ValueError("Narration exceeds 7000 characters")
@@ -248,6 +268,8 @@ def main():
         notes.append("Check whether the platform requires a synthetic-media disclosure.")
     if data.get("previewOnly"):
         notes.append("Preview render only; render the final full-resolution version before publishing.")
+    if any(scene.get("aiGenerationFailed") for scene in media):
+        notes.append("An AI image could not be generated; replacement visual used or fallback card. Review before publication.")
     if not data["sources"]:
         notes.append("No factual source links supplied. Verify facts before publication.")
     description = "\n\n".join([
