@@ -27,8 +27,10 @@ def validate(settings, episode):
     duration = int(settings["duration"])
     if niche not in NICHES or language not in {"en", "pt", "es"} or fmt not in {"9:16", "16:9"} or gender not in {"male", "female"}:
         raise ValueError("Unsupported niche, language, format or voice")
-    if not 15 <= duration <= (180 if fmt == "9:16" else 300):
-        raise ValueError("Duration must be 15–180 seconds vertically or 15–300 seconds horizontally")
+    terror = niche == "terror_misterios"
+    maximum = 180 if fmt == "9:16" else (600 if terror else 300)
+    if not 15 <= duration <= maximum:
+        raise ValueError("Duration outside supported range")
     theme = text(settings["theme"], "theme", 180)
     country = text(settings["country"], "country", 80)
     brand = settings.get("brand", "").strip()
@@ -44,8 +46,8 @@ def validate(settings, episode):
     if any(not url.startswith("https://") for url in sources):
         raise ValueError("Factual sources must be HTTPS links")
     scenes = episode["scenes"]
-    if not isinstance(scenes, list) or not 2 <= len(scenes) <= 30:
-        raise ValueError("Provide 2–30 scenes")
+    if not isinstance(scenes, list) or not 2 <= len(scenes) <= (100 if terror else 30):
+        raise ValueError("Invalid scene count")
     script_parts = []
     media = []
     start_word = 0
@@ -53,8 +55,21 @@ def validate(settings, episode):
     for index, scene in enumerate(scenes):
         narration = text(scene["narration"], f"scene {index+1} narration", 1000)
         label = text(scene["label"], f"scene {index+1} label", 65)
-        query = text(scene["query"], f"scene {index+1} query", 150)
+        query = text(scene.get("query", "black") if terror and scene.get("black") else scene["query"], f"scene {index+1} query", 150)
         item = {"label": label, "query": query, "startWord": start_word}
+        if terror:
+            for key in ("black", "still"):
+                if key in scene and type(scene[key]) is not bool:
+                    raise ValueError(f"{key} must be boolean")
+                item[key] = scene.get(key, False)
+            item["overlay"] = text(scene["overlay"], "overlay", 140) if scene.get("overlay") else ""
+            item["sound"] = scene.get("sound", "drone")
+            if item["sound"] not in ("drone", "wind", "crickets", "whistle_far", "whistle_near", "whistle_inside", "silence"):
+                raise ValueError("Unsupported sound cue")
+            pause = scene.get("pause_after", 0)
+            if type(pause) not in (int, float) or not 0 <= pause <= 10:
+                raise ValueError("pause_after must be 0–10 seconds")
+            item["pauseAfter"] = pause
         if niche == "rankings":
             rank = scene.get("rank")
             if rank is not None and (type(rank) is not int or not 1 <= rank <= 20):
@@ -112,7 +127,7 @@ def main():
     (out / "scenes.json").write_text(json.dumps(data["scenes"], ensure_ascii=False), encoding="utf-8")
     run_python("scripts/narrate.py", "--language", data["language"], "--gender", data["voice"],
                "--target-seconds", str(data["duration"]), "--script", str(out / "script.txt"),
-               "--country", data["country"])
+               "--country", data["country"], "--niche", data["niche"], "--scenes", str(out / "scenes.json"))
     run_python("scripts/media.py", "--scenes", str(out / "scenes.json"))
     props_path = out / "props.json"
     props = json.loads(props_path.read_text(encoding="utf-8"))

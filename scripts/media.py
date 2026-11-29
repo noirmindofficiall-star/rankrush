@@ -134,6 +134,8 @@ def download(candidate, stem):
         raw.unlink(missing_ok=True)
 
 def select_media(scene, stem, used):
+    if scene.get("black"):
+        return {"provider": "RankRush", "kind": "black", "title": scene["label"]}
     if scene.get("map_country"):
         return {"provider": "Natural Earth", "kind": "map", "mapCountry": scene["map_country"],
             "title": "Natural Earth country map: " + scene["label"],
@@ -143,12 +145,14 @@ def select_media(scene, stem, used):
     if scene.get("custom_file"):
         return custom_media(scene)
     key = os.getenv("PEXELS_API_KEY")
-    sources = [lambda: pexels_media(scene, key)] if key else []
+    sources = [lambda: pexels_media(scene, key)] if key and not scene.get("documentary") else []
     if scene.get("provider") == "openverse":
         sources.append(lambda: openverse_media(scene))
     sources.append(lambda: commons_media(scene))
     if scene.get("provider") != "openverse":
         sources.append(lambda: openverse_media(scene))
+    if key and scene.get("documentary"):
+        sources.append(lambda: pexels_media(scene, key))
     for source in sources:
         try:
             for candidate in source():
@@ -180,15 +184,17 @@ def main():
     used = set()
     for index, scene in enumerate(scenes):
         start = scene["startWord"] if "startWord" in scene else starts[scene["sentence"]]
+        scene["documentary"] = "sound" in scene
         media = select_media(scene, directory / f"scene-{index}", used)
-        results.append({**media, "query": scene["query"], "start": words[start]["start"],
+        results.append({**media, "query": scene["query"], "start": 0 if index == 0 and scene.get("documentary") else words[start]["start"],
+            **{key: scene[key] for key in ("still", "overlay", "sound") if key in scene},
             "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {})})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     Path("out/media-credits.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     credits = []
     for item in results:
-        if item["kind"] != "fallback":
+        if item["kind"] not in ("fallback", "black"):
             credits.append(f'{item["title"]} — {item["author"]}\n{item["source"]}\n{item["license"]}: {item["licenseUrl"]}\n{item["changes"]}')
     Path("out/media-credits.txt").write_text("\n\n".join(credits), encoding="utf-8")
     print(json.dumps([{"label": x["label"], "kind": x["kind"], "provider": x["provider"]} for x in results]))

@@ -6,7 +6,7 @@ export const styles = {
   psicologia: {accent: "#C4A7FF", font: "Inter Variable, Arial, sans-serif", shade: "#17102B", zoom: 0.035, weight: 700},
   noticias: {accent: "#FF5A58", font: "Oswald Variable, Arial, sans-serif", shade: "#111C31", zoom: 0.02, weight: 900},
   motivacao: {accent: "#FFB85C", font: "Libre Baskerville Variable, Georgia, serif", shade: "#24190C", zoom: 0.05, weight: 700},
-  terror_misterios: {accent: "#F44343", font: "Libre Baskerville Variable, Georgia, serif", shade: "#140709", zoom: 0.065, weight: 700},
+  terror_misterios: {accent: "#D2C5A3", font: "Libre Baskerville Variable, Georgia, serif", shade: "#11140F", zoom: 0.085, weight: 700},
   tecnologia: {accent: "#57CEFF", font: "Inter Variable, Arial, sans-serif", shade: "#061C32", zoom: 0.055, weight: 800},
   historias_biblicas: {accent: "#E9BC73", font: "Libre Baskerville Variable, Georgia, serif", shade: "#2C2116", zoom: 0.035, weight: 700},
   viagens: {accent: "#8EE9E1", font: "Inter Variable, Arial, sans-serif", shade: "#08262C", zoom: 0.065, weight: 800},

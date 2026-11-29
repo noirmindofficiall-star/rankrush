@@ -14,7 +14,7 @@ VOICES = {"male": "Puck", "female": "Kore"}
 ACCENTS = {"en": "natural American English", "pt": "natural Brazilian Portuguese",
            "es": "natural Spanish"}
 
-def synthesize(text, language, gender, country, output):
+def synthesize(text, language, gender, country, output, niche="rankings"):
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("Configure the GitHub secret GEMINI_API_KEY first.")
@@ -25,6 +25,8 @@ def synthesize(text, language, gender, country, output):
     style = (f"Speak in {accent}. Sound like a friendly young adult video narrator, "
              "with natural conversational rhythm, light humor, clear pronunciation, "
              "expressive emphasis and energetic pacing. Speak the transcript verbatim.")
+    if niche == "terror_misterios":
+        style = f"Speak in {accent}. Narrate verbatim in an intimate, restrained documentary voice, with deliberate suspense, natural breathing and clear articulation."
     payload = {"model": MODEL, "input": [{"type": "user_input", "content": [
         {"type": "text", "text": text,
          "annotations": [{"type": "speech_metadata", "style": style}]}]}],
