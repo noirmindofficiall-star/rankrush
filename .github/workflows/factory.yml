@@ -38,7 +38,7 @@ on:
         required: true
         options: ['9:16', '16:9']
       duration:
-        description: Duracao desejada em segundos (15-180 vertical, 15-300 horizontal)
+        description: Duracao desejada em segundos (15-180 vertical, 15-300 horizontal; terror ate 600)
         type: number
         required: true
         default: 30
@@ -77,7 +77,7 @@ permissions:
 jobs:
   factory:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
