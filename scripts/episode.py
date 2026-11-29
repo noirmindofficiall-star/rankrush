@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 NICHES = {"rankings", "curiosidades", "geografia", "historia", "psicologia", "noticias",
-          "motivacao", "terror_misterios", "tecnologia", "historias_biblicas", "viagens"}
+          "motivacao", "terror_misterios", "tecnologia", "historias_biblicas", "viagens", "luxo", "ciencia", "futebol"}
 
 def text(value, name, maximum):
     if not isinstance(value, str) or not value.strip() or len(value) > maximum:
@@ -18,6 +18,69 @@ def strings(value, name, maximum):
     if not isinstance(value, list) or len(value) > maximum:
         raise ValueError(f"{name}: expected list of at most {maximum} entries")
     return [text(item, name, 300) for item in value]
+
+def editorial_direction(scene, index, count, terror):
+    role = scene.get("beat", "suspense" if terror else ("hook" if index == 0 else "closing" if index == count - 1 else "explanation"))
+    if role not in ("hook", "explanation", "reveal", "humor", "suspense", "closing"):
+        raise ValueError("Invalid beat")
+    defaults = {
+        "hook": ("fade", "push", "impact"), "explanation": ("fade", "pan", "none"),
+        "reveal": ("flash", "push", "impact"), "humor": ("cut", "push", "pop"),
+        "suspense": ("cut", "still", "none"), "closing": ("fade", "pull", "none"),
+    }
+    transition, camera, effect = defaults[role]
+    result = {"beat": role, "transition": scene.get("transition", transition),
+              "camera": scene.get("camera", camera), "effect": scene.get("effect", effect),
+              "caption": scene.get("caption", "off" if terror else "highlight")}
+    for key, choices in {
+        "transition": ("cut", "fade", "flash", "wipe"),
+        "camera": ("still", "push", "pull", "pan", "depth"),
+        "effect": ("none", "impact", "whoosh", "pop"),
+        "caption": ("off", "plain", "highlight"),
+    }.items():
+        if result[key] not in choices:
+            raise ValueError(f"Invalid {key}")
+    if terror and "camera" not in scene:
+        result["camera"] = "still" if scene.get("still") else "push"
+    if "graphic" in scene:
+        graphic = scene["graphic"]
+        if not isinstance(graphic, dict) or graphic.get("type") not in ("counter", "bars", "timeline"):
+            raise ValueError("Invalid graphic")
+        kind = graphic["type"]
+        clean = {"type": kind, "title": text(graphic["title"], "graphic title", 65)}
+        if kind == "counter":
+            value = graphic["value"]
+            if type(value) not in (int, float) or not -1e9 <= value <= 1e9:
+                raise ValueError("Invalid counter")
+            clean.update(value=value, unit=text(graphic["unit"], "unit", 15) if graphic.get("unit") else "")
+        else:
+            items = graphic["items"]
+            if not isinstance(items, list) or not 2 <= len(items) <= 5:
+                raise ValueError("Graphic requires 2–5 items")
+            clean["items"] = []
+            for entry in items:
+                item = {"label": text(entry["label"], "graphic label", 36)}
+                if kind == "bars":
+                    value = entry["value"]
+                    if type(value) not in (int, float) or not 0 <= value <= 1e9:
+                        raise ValueError("Invalid bar value")
+                    item["value"] = value
+                clean["items"].append(item)
+        result["graphic"] = clean
+    if "route" in scene:
+        points = scene["route"]
+        if not scene.get("map_country") or not isinstance(points, list) or not 2 <= len(points) <= 10:
+            raise ValueError("Route requires a country map and 2–10 coordinates")
+        for point in points:
+            if not isinstance(point, list) or len(point) != 2 or any(type(x) not in (int, float) for x in point) or not -180 <= point[0] <= 180 or not -90 <= point[1] <= 90:
+                raise ValueError("Invalid route coordinates")
+        result["route"] = points
+    if "foreground_file" in scene:
+        if not scene.get("custom_file") or not scene.get("custom_credit") or not scene.get("custom_rights"):
+            raise ValueError("Depth foreground requires a credited custom image")
+        result["foreground_file"] = text(scene["foreground_file"], "foreground file", 200)
+        result["camera"] = "depth"
+    return result
 
 def validate(settings, episode):
     niche = settings["niche"]
@@ -56,7 +119,8 @@ def validate(settings, episode):
         narration = text(scene["narration"], f"scene {index+1} narration", 1000)
         label = text(scene["label"], f"scene {index+1} label", 65)
         query = text(scene.get("query", "black") if terror and scene.get("black") else scene["query"], f"scene {index+1} query", 150)
-        item = {"label": label, "query": query, "startWord": start_word}
+        item = {"label": label, "query": query, "startWord": start_word, "format": fmt,
+                **editorial_direction(scene, index, len(scenes), terror)}
         if terror:
             for key in ("black", "still"):
                 if key in scene and type(scene[key]) is not bool:
