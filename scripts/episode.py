@@ -111,7 +111,8 @@ def main():
     (out / "script.txt").write_text(data["script"], encoding="utf-8")
     (out / "scenes.json").write_text(json.dumps(data["scenes"], ensure_ascii=False), encoding="utf-8")
     run_python("scripts/narrate.py", "--language", data["language"], "--gender", data["voice"],
-               "--target-seconds", str(data["duration"]), "--script", str(out / "script.txt"))
+               "--target-seconds", str(data["duration"]), "--script", str(out / "script.txt"),
+               "--country", data["country"])
     run_python("scripts/media.py", "--scenes", str(out / "scenes.json"))
     props_path = out / "props.json"
     props = json.loads(props_path.read_text(encoding="utf-8"))
