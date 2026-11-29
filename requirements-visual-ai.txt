@@ -1,0 +1,4 @@
+-r requirements-visual.txt
+rembg[cpu]==2.0.65
+transformers>=4.48,<5
+spandrel>=0.4,<0.5
