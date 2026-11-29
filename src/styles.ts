@@ -9,6 +9,9 @@ export const styles = {
   terror_misterios: {accent: "#D2C5A3", font: "Libre Baskerville Variable, Georgia, serif", shade: "#11140F", zoom: 0.085, weight: 700},
   tecnologia: {accent: "#57CEFF", font: "Inter Variable, Arial, sans-serif", shade: "#061C32", zoom: 0.055, weight: 800},
   historias_biblicas: {accent: "#E9BC73", font: "Libre Baskerville Variable, Georgia, serif", shade: "#2C2116", zoom: 0.035, weight: 700},
+  luxo: {accent: "#D6B76B", font: "Libre Baskerville Variable, Georgia, serif", shade: "#151416", zoom: 0.045, weight: 700},
+  ciencia: {accent: "#8DE5FF", font: "Inter Variable, Arial, sans-serif", shade: "#10233C", zoom: 0.035, weight: 700},
+  futebol: {accent: "#B8FD53", font: "Oswald Variable, Arial, sans-serif", shade: "#0D2020", zoom: 0.07, weight: 800},
   viagens: {accent: "#8EE9E1", font: "Inter Variable, Arial, sans-serif", shade: "#08262C", zoom: 0.065, weight: 800},
 } as const;
 

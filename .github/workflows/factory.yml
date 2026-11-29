@@ -18,6 +18,9 @@ on:
           - tecnologia
           - historias_biblicas
           - viagens
+          - luxo
+          - ciencia
+          - futebol
       theme:
         description: Tema livre do video
         required: true
@@ -81,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: ${{ fromJSON(github.event_name == 'pull_request' && '["ranking","geography","curiosity"]' || '["manual"]') }}
+        case: ${{ fromJSON(github.event_name == 'pull_request' && '["ranking","geography","curiosity","professional"]' || '["manual"]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
@@ -96,7 +99,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y espeak-ng ffmpeg
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -r requirements-voice.txt
+          python -m pip install -r requirements-voice.txt pillow
           npm install
       - name: Validate and prepare test episode
         if: github.event_name == 'pull_request'
@@ -126,6 +129,8 @@ jobs:
           python -c 'import json; p=json.load(open("out/probe.json")); e=json.load(open("out/episode.json")); w,h=(1080,1920) if e["format"]=="9:16" else (1920,1080); assert any(s["codec_type"]=="audio" for s in p["streams"]); assert any(s["codec_type"]=="video" and s["width"]==w and s["height"]==h and s["r_frame_rate"]=="30/1" for s in p["streams"]); assert abs(float(p["format"]["duration"])-e["duration"])<=1, p'
       - name: Verify mastered mix
         run: python -c 'import json; d=json.load(open("out/mix-report.json")); assert -19 <= float(d["output_i"]) <= -13 and float(d["output_tp"]) <= -1.0, d'
+      - name: Generate thumbnail and technical review
+        run: python scripts/finish.py
       - uses: actions/upload-artifact@v6
         with:
           name: rankrush-${{ matrix.case }}
@@ -139,6 +144,8 @@ jobs:
             out/mix-report.json
             out/narration-report.json
             out/probe.json
+            out/thumbnail.jpg
+            out/quality-report.json
           if-no-files-found: error
           retention-days: 7
       - name: Check integration test media

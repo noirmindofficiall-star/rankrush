@@ -60,13 +60,18 @@ def documentary_bed(props, sr, length):
     return result
 
 def main():
-    with wave.open("public/narration.wav", "rb") as voice:
+    # Preserve sample rate and timestamps while removing rumble and evening voice dynamics.
+    filtered = Path("public/voice-treated.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "public/narration.wav", "-af",
+        "highpass=f=75,lowpass=f=11000,acompressor=threshold=0.125:ratio=2.2:attack=12:release=140:makeup=1.1",
+        "-c:a", "pcm_s16le", str(filtered)], check=True)
+    with wave.open(str(filtered), "rb") as voice:
         sr = voice.getframerate()
         narration = np.frombuffer(voice.readframes(voice.getnframes()), dtype="<i2").astype(np.float32) / 32768
     props = json.loads(Path("out/props.json").read_text(encoding="utf-8"))
     length = math.ceil(props["durationInFrames"] / 30 * sr)
     spoken = np.zeros(length, dtype=np.float32)
-    spoken[:len(narration)] = narration
+    spoken[:min(length, len(narration))] = narration[:length]
     music = np.zeros(length, dtype=np.float32)
     rng = np.random.default_rng(42)
     profile = {
@@ -80,6 +85,9 @@ def main():
         "terror_misterios": (60, [46.249, 49, 51.913, 43.654]),
         "tecnologia": (106, [55, 82.407, 65.406, 73.416]),
         "historias_biblicas": (66, [65.406, 73.416, 87.307, 98]),
+        "luxo": (76, [49, 65.406, 73.416, 82.407]),
+        "ciencia": (92, [55, 73.416, 82.407, 98]),
+        "futebol": (124, [55, 65.406, 73.416, 98]),
         "viagens": (100, [65.406, 87.307, 73.416, 98]),
     }
     tempo, notes = profile.get(props.get("niche", "rankings"), profile["rankings"])
@@ -97,11 +105,22 @@ def main():
         music[begin:begin+size] += (0.48 * tone + 0.25 * kick + 0.055 * hat)
     # Short original ascending accent at rank changes.
     effects = np.zeros(length, dtype=np.float32)
-    for scene in props.get("scenes", [])[1:]:
+    for scene in props.get("scenes", []):
+        cue = scene.get("effect", "whoosh" if scene["start"] else "none")
+        if cue == "none" or scene.get("sound") == "silence":
+            continue
         offset = int(scene["start"] * sr)
-        size = min(int(0.20 * sr), length - offset)
+        size = min(int(0.28 * sr), length - offset)
+        if size <= 0:
+            continue
         t = np.arange(size) / sr
-        effects[offset:offset+size] += np.sin(2 * np.pi * (420 * t + 1100 * t * t)) * np.sin(np.pi * t / 0.20) ** 2
+        if cue == "impact":
+            effect = np.sin(2*np.pi*(85*t+3*(1-np.exp(-35*t)))) * np.exp(-15*t)
+        elif cue == "pop":
+            effect = np.sin(2*np.pi*(500*t-100*t*t)) * np.exp(-18*t)
+        else:
+            effect = np.sin(2*np.pi*(420*t+1100*t*t)) * np.sin(np.pi*t/.28)**2
+        effects[offset:offset+size] += effect
     voice_rms = float(np.sqrt(np.mean(narration ** 2)))
     voice_gain = min(0.20 / max(voice_rms, 0.001), 0.88 / max(float(np.max(np.abs(narration))), 0.001))
     spoken *= voice_gain
@@ -119,7 +138,7 @@ def main():
     duck = 1 - 0.65 * np.interp(np.arange(length), np.arange(len(smooth)) * block, smooth)
     documentary = props.get("niche") == "terror_misterios"
     if documentary:
-        mixed = spoken[:, None] + documentary_bed(props, sr, length) * duck[:, None]
+        mixed = spoken[:, None] + documentary_bed(props, sr, length) * duck[:, None] + scale(effects, 0.035)[:, None]
     else:
         mixed = spoken + scale(music, 0.16) * duck + scale(effects, 0.045)
     fade = min(int(sr * 0.15), length // 2)
