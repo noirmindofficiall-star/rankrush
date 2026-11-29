@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "niche": "terror_misterios",
+    "language": "en",
+    "format": "16:9",
+    "voice": "male",
+    "duration": 20,
+    "theme": "A fictional night at the lighthouse",
+    "country": "United States",
+    "brand": ""
+  },
+  "episode": {
+    "title": "A fictional night at the lighthouse",
+    "description": "A fictional story illustrated with AI-generated imagery.",
+    "preview_only": true,
+    "scenes": [
+      {
+        "label": "A quiet lighthouse",
+        "narration": "Imagine a lonely lighthouse beside the ocean. A cold wind sweeps across the dunes as the keeper looks out over the dark water.",
+        "query": "lighthouse at night",
+        "ai_prompt": "Photorealistic documentary photograph of an isolated lighthouse on a rocky coast at blue hour, windblown grass, soft natural light, realistic materials, cinematic wide shot, no text, no people",
+        "ai_mode": "generate",
+        "ai_model": "sd15_lcm",
+        "sound": "wind",
+        "beat": "hook"
+      },
+      {
+        "label": "The distant horizon",
+        "narration": "Then the light goes out. For one long moment, the coast is silent, and no one knows what happened.",
+        "black": true,
+        "still": true,
+        "sound": "silence",
+        "pause_after": 1
+      }
+    ]
+  }
+}
