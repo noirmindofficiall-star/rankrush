@@ -24,12 +24,12 @@ Depois que a etapa de desenvolvimento for aprovada e integrada à branch main:
 | País | Livre, usado na criação editorial |
 | Formato | 9:16 (1080 × 1920) ou 16:9 (1920 × 1080) |
 | Duração | 15–180 segundos vertical; 15–300 horizontal |
-| Voz | male ou female |
+| Voz | male (Puck em inglês, Faber em português, Alex em espanhol) ou female |
 | Nome do canal | Opcional, independente do nicho |
 
 Cada nicho tem um preset de paleta, tipografia, ritmo de música e movimento de mídia. O ranking inclui numeração. Os demais modelos usam títulos de cena. As transições e os títulos têm animações de entrada. O áudio recebe normalização de volume e redução da música durante a fala. Os mapas de países podem ser gerados com dados Natural Earth e um marcador animado.
 
-O espanhol usa o modelo de voz disponível; adapte o roteiro ao país no comando editorial. A duração contempla a fala e uma pequena pausa final; o sistema ajusta a velocidade moderadamente. Se o roteiro estiver muito distante da duração desejada, peça ao assistente um roteiro mais curto ou mais longo. Não há cortes automáticos de conteúdo.
+A voz masculina brasileira Faber é produzida localmente pelo Piper, com o conjunto de dados declarado CC0 na ficha do modelo. A voz Puck usa Kokoro. O espanhol usa o modelo de voz disponível; adapte o roteiro ao país no comando editorial. A duração contempla a fala e uma pequena pausa final; o sistema ajusta a velocidade moderadamente. Se o roteiro estiver muito distante da duração desejada, peça ao assistente um roteiro mais curto ou mais longo. Não há cortes automáticos de conteúdo.
 
 ## Comando para gerar o episódio
 
