@@ -1,7 +1,7 @@
 import React from "react";
 import {AbsoluteFill, Audio, Img, Video, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig, delayRender, continueRender} from "remotion";
 import {Niche, styles} from "./styles";
-import {CountryMap, Pulse} from "./MotionGraphic";
+import {CountryMap, Pulse, EditorialGraphic, Graphic} from "./MotionGraphic";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/oswald";
 import "@fontsource-variable/libre-baskerville";
@@ -10,6 +10,12 @@ type Scene = {
   start: number;
   kind: "image" | "video" | "fallback" | "map" | "black";
   mapCountry?: string;
+  route?: [number, number][];
+  graphic?: Graphic;
+  camera?: "still" | "push" | "pull" | "pan" | "depth";
+  transition?: "cut" | "fade" | "flash" | "wipe";
+  caption?: "off" | "plain" | "highlight";
+  foregroundFile?: string;
   still?: boolean;
   overlay?: string;
   file?: string;
@@ -44,12 +50,14 @@ export const Narrated: React.FC<NarrationProps> = ({
   const style = styles[niche];
   const wide = format === "16:9";
   const documentary = niche === "terror_misterios";
+  const activeScene = scenes.find((scene, i) => seconds >= scene.start && (i === scenes.length-1 || seconds < scenes[i+1].start));
+  const captionMode = activeScene?.caption ?? (documentary ? "off" : "highlight");
   const ranking = niche === "rankings";
   const active = words.findIndex(word => seconds >= word.start && seconds < word.end);
   const last = words.reduce((index, word, i) => word.start <= seconds ? i : index, -1);
   const groups: {start: number; end: number}[] = [];
   let start = 0;
-  for (let index = 0; !documentary && index < words.length; index++) {
+  for (let index = 0; captionMode !== "off" && index < words.length; index++) {
     const word = words[index];
     const length = words.slice(start, index + 1).map(item => item.text).join(" ").length;
     if (index > start && (length > (wide ? 40 : 26) || index - start >= (wide ? 6 : 4) ||
@@ -59,7 +67,7 @@ export const Narrated: React.FC<NarrationProps> = ({
       start = index;
     }
   }
-  if (!documentary && words.length > start) groups.push({start, end: words.length});
+  if (captionMode !== "off" && words.length > start) groups.push({start, end: words.length});
   const current = groups.find(group => last >= group.start && last < group.end);
   const group = current ? words.slice(current.start, current.end) : [];
   const visible = current && seconds <= words[current.end - 1].end + 0.25;
@@ -76,7 +84,12 @@ export const Narrated: React.FC<NarrationProps> = ({
         const end = index + 1 < scenes.length ? Math.floor(scenes[index + 1].start * fps) : durationInFrames;
         if (end <= from) return null;
         const local = Math.max(0, frame - from);
-        const zoom = scene.still ? 1 : interpolate(local, [0, end - from], [1, 1 + style.zoom], {extrapolateRight: "clamp"});
+        const motion = scene.camera ?? "push";
+        const progress = Math.min(1, local/(end-from));
+        const zoom = scene.still || motion === "still" ? 1 : motion === "pull" ? 1+style.zoom*(1-progress) : motion === "pan" ? 1.12 : motion === "depth" ? 1.13+progress*.05 : 1+style.zoom*progress;
+        const move = motion === "pan" ? (progress-.5)*width*.06 : motion === "depth" ? (progress-.5)*width*.035 : 0;
+        const filter = documentary ? "saturate(.48) sepia(.23) brightness(.79) contrast(.94) blur(.38px)" : niche === "luxo" ? "saturate(.8) contrast(1.1) sepia(.08)" : niche === "historia" ? "saturate(.77) sepia(.12)" : "contrast(1.02) saturate(1.04)";
+        const transition = scene.transition ?? (documentary ? "cut" : "fade");
         const entrance = interpolate(local, [0, 10], [0, 1], {extrapolateRight: "clamp"});
         const rank = scene.rank === undefined ? scenes.length - index : scene.rank;
         const intro = rank === null || (index === 0 && seconds < (firstSentence?.end ?? 0));
@@ -85,12 +98,13 @@ export const Narrated: React.FC<NarrationProps> = ({
           <Sequence key={index} from={from} durationInFrames={end - from}>
             <AbsoluteFill style={{background: scene.kind === "black" ? "#000" : style.shade, overflow: "hidden"}}>
               {scene.kind === "video" && scene.file && (
-                <Video src={staticFile(scene.file)} muted loop style={{width: "100%", height: "100%", objectFit: "cover", filter: documentary ? "saturate(.48) sepia(.23) brightness(.79) contrast(.94) blur(.38px)" : undefined, transform: `scale(${zoom})`}} />
+                <Video src={staticFile(scene.file)} muted loop style={{width: "100%", height: "100%", objectFit: "cover", filter, transform: `scale(${zoom}) translateX(${move}px)`}} />
               )}
               {scene.kind === "image" && scene.file && (
-                <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom}) translateX(${documentary && !scene.still ? (zoom - 1) * 22 : 0}px)`}} />
+                <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover", filter, transform: `scale(${zoom}) translateX(${move}px)`}} />
               )}
-              {scene.kind === "map" && scene.mapCountry && <CountryMap country={scene.mapCountry} accent={style.accent} shade={style.shade} />}
+              {scene.kind === "image" && scene.foregroundFile && <Img src={staticFile(scene.foregroundFile)} style={{position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", filter, transform:`scale(${zoom+progress*.075}) translateX(${-move*2}px)`}} />}
+              {scene.kind === "map" && scene.mapCountry && <CountryMap country={scene.mapCountry} accent={style.accent} shade={style.shade} route={scene.route} />}
               {scene.kind === "fallback" && (
                 <AbsoluteFill style={{background: `linear-gradient(160deg, ${style.shade}, #101827)`, alignItems: "center", justifyContent: "center"}}>
                   <div style={{fontSize: wide ? 90 : 80, fontWeight: 800, textAlign: "center", padding: margin}}>{documentary ? "" : scene.label}</div>
@@ -102,7 +116,8 @@ export const Narrated: React.FC<NarrationProps> = ({
                 <svg width="100%" height="100%" style={{position:"absolute", inset:0, opacity:.075, mixBlendMode:"soft-light"}}><filter id={`grain-${index}`}><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves={3} seed={Math.floor(local / 3) % 50}/></filter><rect width="100%" height="100%" filter={`url(#grain-${index})`}/></svg>
               </>}
               {documentary && scene.overlay && <AbsoluteFill style={{alignItems:"center", justifyContent:"center", padding:margin, textAlign:"center", fontSize:wide ? 58 : 48, color:style.accent, textShadow:"0 2px 8px black", opacity:entrance}}>{scene.overlay}</AbsoluteFill>}
-              {!documentary && index > 0 && local < 7 && <AbsoluteFill style={{backgroundColor: style.shade, opacity: interpolate(local, [0, 7], [0.45, 0])}} />}
+              {index > 0 && transition !== "cut" && local < 9 && <AbsoluteFill style={{backgroundColor:transition === "flash" ? "#fff" : style.shade, opacity:transition === "wipe" ? 1 : interpolate(local,[0,9],[transition === "flash" ? .45 : .8,0]), transform:transition === "wipe" ? `translateX(${local/9*100}%)` : undefined}} />}
+              {scene.graphic && <EditorialGraphic graphic={scene.graphic} accent={style.accent} shade={style.shade} />}
               {!documentary && <div style={{position: "absolute", top, left: margin, right: margin, display: "flex",
                 alignItems: "center", justifyContent: ranking ? "space-between" : "flex-start", gap: 26,
                 opacity: entrance, transform: `translateY(${(1 - entrance) * -24}px)`}}>
@@ -131,19 +146,19 @@ export const Narrated: React.FC<NarrationProps> = ({
       ) : scenes.length === 0 && (
         <div style={{position: "absolute", top: 180, left: margin, fontSize: 65, fontWeight: 900}}>{brand || "Voice test"} · {voice}</div>
       ))}
-      {!documentary && visible && current && (
+      {captionMode !== "off" && visible && current && (
         <div style={{
           position: "absolute", left: wide ? width * 0.14 : 140, right: wide ? width * 0.14 : 140,
-          top: wide ? height * 0.69 : 1190, height: wide ? 170 : 220,
+          top: wide ? height * (activeScene?.graphic ? .78 : .69) : activeScene?.graphic ? 1450 : 1190, height: wide ? 170 : 220,
           display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", padding: 16,
         }}>
           <div style={{display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "baseline",
             gap: "6px 18px", width: "100%", minWidth: 0, fontFamily: "Inter Variable, Arial, sans-serif",
-            fontSize: wide ? 64 : 72, lineHeight: 1.12, fontWeight: 800, textAlign: "center",
+            fontSize: group.some(word=> word.text.length>18) ? 42 : wide ? 64 : 72, lineHeight: 1.12, fontWeight: 800, textAlign: "center",
             textShadow: "0 2px 6px #000, 0 0 12px #000, 0 3px 14px #000"}}>
             {group.map((word, index) => (
               <span key={current.start + index} style={{display: "block", maxWidth: "100%", minWidth: 0,
-                overflowWrap: "anywhere", color: active === current.start + index ? style.accent : "#fff"}}>{word.text}</span>
+                overflowWrap: "anywhere", color: captionMode === "highlight" && active === current.start + index ? style.accent : "#fff"}}>{word.text}</span>
             ))}
           </div>
         </div>
