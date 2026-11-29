@@ -1,0 +1,60 @@
+{
+  "settings": {
+    "niche": "terror_misterios",
+    "language": "en",
+    "format": "16:9",
+    "voice": "male",
+    "duration": 20,
+    "theme": "A fictional coastal mystery",
+    "country": "United States",
+    "brand": ""
+  },
+  "episode": {
+    "title": "A fictional coastal mystery",
+    "description": "An illustrative fictional story.",
+    "scenes": [
+      {
+        "label": "The coastline",
+        "narration": "Imagine a quiet coastline at midnight. The lighthouse keeper watches a faint light moving toward the harbor.",
+        "query": "Brazil coast",
+        "map_country": "076",
+        "route": [
+          [
+            -43.17,
+            -22.9
+          ],
+          [
+            -46.63,
+            -23.55
+          ]
+        ],
+        "beat": "hook",
+        "transition": "fade",
+        "caption": "plain"
+      },
+      {
+        "label": "The signal",
+        "narration": "Then two flashes appear on the horizon. One follows the other, until the darkness returns.",
+        "query": "Brazil",
+        "map_country": "076",
+        "graphic": {
+          "type": "counter",
+          "title": "Flashes in the fictional story",
+          "value": 2
+        },
+        "beat": "reveal",
+        "sound": "whistle_near",
+        "pause_after": 1
+      },
+      {
+        "label": "Silence",
+        "narration": "And the keeper waits, in silence.",
+        "black": true,
+        "still": true,
+        "sound": "silence",
+        "caption": "off",
+        "pause_after": 1
+      }
+    ]
+  }
+}
