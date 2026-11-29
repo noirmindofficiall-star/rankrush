@@ -12,10 +12,11 @@ import subprocess
 import numpy as np
 from kokoro import KPipeline
 from faster_whisper import WhisperModel
+from huggingface_hub import hf_hub_download
 
 DEMOS = {
-    "en": ("a", "am_michael", "Three aquatic animals with unbelievable superpowers. Number three, the octopus can change its color to blend in. Number two, the electric eel produces powerful electric shocks. And number one, the mantis shrimp strikes incredibly fast. Which of these surprised you most?"),
-    "pt": ("p", "pm_santa", "Três animais aquáticos com superpoderes incríveis. Em terceiro lugar, o polvo muda de cor para se camuflar. Em segundo lugar, o poraquê produz descargas elétricas potentes. E em primeiro lugar, o camarão mantis golpeia com uma velocidade impressionante. Qual deles mais surpreendeu você?"),
+    "en": ("a", "am_puck", "Three aquatic animals with unbelievable superpowers. Number three, the octopus can change its color to blend in. Number two, the electric eel produces powerful electric shocks. And number one, the mantis shrimp strikes incredibly fast. Which of these surprised you most?"),
+    "pt": ("p", "pt_BR-faber-medium", "Três animais aquáticos com superpoderes incríveis. Em terceiro lugar, o polvo muda de cor para se camuflar. Em segundo lugar, o poraquê produz descargas elétricas potentes. E em primeiro lugar, o camarão mantis golpeia com uma velocidade impressionante. Qual deles mais surpreendeu você?"),
     "es": ("e", "em_alex", "Tres animales acuáticos con superpoderes increíbles. En tercer lugar, el pulpo cambia de color para camuflarse. En segundo lugar, la anguila eléctrica produce descargas muy potentes. Y en primer lugar, el camarón mantis golpea a una velocidad impresionante. ¿Cuál te sorprendió más?"),
 }
 
@@ -82,20 +83,34 @@ def main():
     public = Path("public")
     public.mkdir(exist_ok=True)
     audio = public / "narration.wav"
-    pipeline = KPipeline(lang_code=code, device="cpu")
-    chunks = []
-    for _, _, samples in pipeline(text, voice=voice, speed=1.0):
-        chunks.append(samples.detach().cpu().numpy())
-        chunks.append(np.zeros(3600, dtype=np.float32))
-    if not chunks:
-        raise RuntimeError("Kokoro returned no audio.")
-    samples = np.concatenate(chunks)
-    if not np.isfinite(samples).all() or not np.any(samples):
-        raise RuntimeError("Invalid audio.")
-    with wave.open(str(audio), "wb") as wav:
-        wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
-        wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
-    duration = len(samples) / 24000
+    if voice == "pt_BR-faber-medium":
+        prefix = "pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx"
+        checkpoint = "4ddc3e5"
+        model_path = hf_hub_download("rhasspy/piper-voices", prefix, revision=checkpoint)
+        hf_hub_download("rhasspy/piper-voices", prefix + ".json", revision=checkpoint)
+        raw = public / "piper-raw.wav"
+        subprocess.run(["python", "-m", "piper", "-m", model_path, "-f", str(raw), "--", text], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-ar", "24000", "-ac", "1",
+                        "-c:a", "pcm_s16le", str(audio)], check=True)
+        raw.unlink()
+    else:
+        pipeline = KPipeline(lang_code=code, device="cpu")
+        chunks = []
+        for _, _, samples in pipeline(text, voice=voice, speed=1.0):
+            chunks.append(samples.detach().cpu().numpy())
+            chunks.append(np.zeros(3600, dtype=np.float32))
+        if not chunks:
+            raise RuntimeError("Kokoro returned no audio.")
+        samples = np.concatenate(chunks)
+        if not np.isfinite(samples).all() or not np.any(samples):
+            raise RuntimeError("Invalid audio.")
+        with wave.open(str(audio), "wb") as wav:
+            wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+            wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
+    with wave.open(str(audio), "rb") as wav:
+        duration = wav.getnframes() / wav.getframerate()
+        if duration <= 0:
+            raise RuntimeError("Voice returned empty audio.")
     if args.target_seconds:
         target = args.target_seconds - 0.5
         rate = duration / target
@@ -129,6 +144,7 @@ def main():
     Path("out/narration-report.json").write_text(json.dumps({
         "script": text, "transcript": recognized, "similarity": score,
         "durationSeconds": duration, "voice": voice, "language": args.language,
+        "engine": "Piper" if voice == "pt_BR-faber-medium" else "Kokoro",
         "words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Voice {voice}: {duration:.2f}s; word-match similarity {score:.2f}")
 
