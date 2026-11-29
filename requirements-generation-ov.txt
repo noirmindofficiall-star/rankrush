@@ -1,0 +1,2 @@
+-r requirements-generation.txt
+optimum-intel[openvino,diffusers]>=1.22,<2

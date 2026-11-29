@@ -55,3 +55,22 @@ O pacote editorial aceita preview_only: true para renderizar um MP4 a 50% da res
 com nome preview.mp4. Retire a opção ou defina false para gerar o MP4 final.
 A saída inclui storyboard.jpg, storyboard.json e music-beats.json. A prévia e
 a versão final são execuções independentes: a disponibilidade da mídia/voz pode variar.
+
+## Geração local de imagens por IA
+
+O pacote editorial aceita ai_prompt em até quatro cenas por episódio. Use ai_mode:
+fallback (procura mídia licenciada primeiro e gera imagem somente se necessário)
+ou generate (tenta criar a imagem primeiro). ai_seed é opcional, permite reproduzir
+o resultado quando o mesmo modelo e ambiente estiverem disponíveis. Por padrão
+usa ai_model: sd15_lcm (Stable Diffusion 1.5 + LCM-LoRA em Diffusers, somente CPU).
+Também há sd15_openvino (modelo INT8), dreamshaper (LCM INT8), ssd1b,
+controlnet e ip_adapter, sujeitos ao resultado dos testes da infraestrutura.
+Os dois últimos exigem ai_reference (arquivo em public), ai_reference_credit e
+ai_reference_rights. A imagem gerada é identificada nos créditos. Para conteúdo
+factual, use mídias reais, ou deixe explícito quando a cena é ilustração/reconstrução.
+Se a geração falhar, o fluxo tenta mídia licenciada ou sinaliza fallback.
+Não são usadas APIs pagas. As imagens podem ser animadas pela edição e pelo
+processamento 2.5D existente; este recurso não gera clipes de vídeo por difusão.
+Modelos: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+https://huggingface.co/latent-consistency/lcm-lora-sdv1-5
+https://huggingface.co/OpenVINO/stable-diffusion-v1-5-int8-ov
