@@ -14,7 +14,7 @@ def thumbnail(props, episode):
     second = (scene["start"] + .2) if scene else 0
     source = OUT / "thumbnail-source.png"
     if scene and scene.get("file") and scene["kind"] == "image":
-        background = Image.open(Path("public") / scene["file"]).convert("RGB")
+        background = Image.open(Path("public") / scene.get("originalFile",scene["file"])).convert("RGB")
     else:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(second), "-i", str(OUT/"video.mp4"),
                         "-frames:v", "1", str(source)], check=True)
@@ -58,6 +58,9 @@ def review(props, episode):
     scenes = props.get("scenes", [])
     for i, scene in enumerate(scenes):
         quality = scene.get("quality")
+        for detail in scene.get("enhancement", []):
+            if "unavailable" in detail or "limit reached" in detail:
+                warnings.append(f"Scene {i+1}: {detail}")
         if scene["kind"] == "fallback":
             warnings.append(f"Scene {i+1}: fallback visual")
         if quality and (quality["cropRetention"] < .4 or min(quality["width"],quality["height"]) < 480 or quality["sharpness"] < 2):
@@ -81,7 +84,7 @@ def review(props, episode):
     intervals = [{"start": float(a), "end": float(b)} for a,b in re.findall(r"black_start:([0-9.]+) black_end:([0-9.]+)", black.stderr)]
     if intervals and episode["niche"] != "terror_misterios":
         warnings.append("Black intervals detected; verify whether intentional")
-    report = {"blackIntervals": intervals, "durationSeconds": duration, "expectedSeconds": episode["duration"], "audioLUFS": mix["output_i"],
+    report = {"previewOnly": episode.get("previewOnly",False), "blackIntervals": intervals, "durationSeconds": duration, "expectedSeconds": episode["duration"], "audioLUFS": mix["output_i"],
               "truePeakDb": mix["output_tp"], "sceneCount": len(scenes), "warnings": warnings,
               "note": "Visual relevance, subtitle layout and intentional black frames require human review."}
     (OUT/"quality-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
