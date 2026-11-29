@@ -2,3 +2,4 @@ kokoro==0.9.4
 misaki[en]==0.9.4
 faster-whisper==1.1.1
 numpy<2
+piper-tts==1.8.0
