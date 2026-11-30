@@ -106,7 +106,10 @@ def clean_row(row, part, niche):
     query=required("query",150)
     expected=required("expected_visual",350)
     if len(query.split())<3:
-        raise ValueError("Model search phrase is too generic")
+        # Preserve the subject and use the model’s own concrete visual description.
+        query = (query + " " + expected)[:150].strip()
+        if len(set(re.findall(r"\w+", query.lower())))<3:
+            raise ValueError("Model search phrase and visual description are too generic")
     shot=row.get("shot","medium")
     beat=row.get("beat","explanation")
     time=row.get("time_of_day","unspecified")
@@ -160,13 +163,14 @@ def plan(intake, settings, director):
             prompt+="\nExisting visual groups (reuse exact group names for recurring settings): "+json.dumps(groups,ensure_ascii=False)
         for retry in range(2):
             try:
-                output=parse_json_array(director(prompt if retry==0 else prompt+"\nCorrect the format: return exactly the requested IDs and every required field."))
+                output=parse_json_array(director(prompt if retry==0 else prompt+"\nCorrect this validation error: "+failure+"\nReturn exactly the requested IDs, every required field, and concrete English search phrases."))
                 if len(output)!=len(group):
                     raise ValueError("Planner omitted scenes")
                 rows=[clean_row(row,part,niche) for row,part in zip(output,group)]
                 planned.extend(rows)
                 break
             except ValueError as error:
+                failure=str(error)
                 if retry:
                     raise RuntimeError(f"Planning failed at scene {group[0]['id']}: {error}") from error
     if " ".join(row["narration"] for row in planned)!=" ".join(text.split()):
