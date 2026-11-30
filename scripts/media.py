@@ -261,7 +261,7 @@ def try_generate(scene, stem):
         print("Local AI image generation unavailable:", type(error).__name__)
         return None
 
-def select_media(scene, stem, used, fingerprints=None):
+def select_media(scene, stem, used, fingerprints=None, generation_budget=None, retry=True):
     fingerprints = fingerprints if fingerprints is not None else set()
     expected = scene.get("expected_visual")
     rejected_semantic = 0
@@ -356,10 +356,45 @@ def select_media(scene, stem, used, fingerprints=None):
             fingerprints.add(quality["fingerprint"])
             return {**candidate, "file": str(target.relative_to("public")), "quality": quality,
                 "changes": "Cropped, resized or excerpted; subtle color and sharpness correction; integrated into narrated video."}
+    if expected and retry:
+        alternative = expected.rstrip(".")[:100]
+        if alternative.casefold() != scene["query"].casefold():
+            alternate_scene = {**scene, "query": alternative}
+            alternate_scene.pop("ai_prompt", None)
+            alternate_scene.pop("generation_prompt", None)
+            alternate = select_media(alternate_scene, stem.with_name(stem.name + "-alt"),
+                                     used, fingerprints, retry=False)
+            if alternate["kind"] != "fallback":
+                alternate["replacementQuery"] = alternative
+                return alternate
+            rejected_semantic += alternate.get("semanticRejectedCount", 0)
     if scene.get("ai_prompt") and scene.get("ai_mode") == "fallback":
         generated = try_generate(scene, stem)
         if generated:
             return generated
+    if (expected and scene.get("generation_prompt") and generation_budget is not None
+            and generation_budget[0] > 0 and not scene.get("ai_prompt")
+            and scene.get("media_kind") != "video"):
+        generation_budget[0] -= 1
+        prompt = scene["generation_prompt"]
+        if scene.get("time_of_day") not in (None, "unspecified"):
+            prompt += ", lighting and time of day: " + scene["time_of_day"]
+        generation_scene = {**scene, "ai_model": "sd15_lcm", "ai_prompt": prompt,
+                            "ai_seed": int(hashlib.sha256(prompt.encode()).hexdigest()[:8], 16)}
+        generated = try_generate(generation_scene, stem)
+        if generated:
+            from semantic_visual import similarity, MIN_SIMILARITY
+            target = Path("public") / generated["file"]
+            score = similarity(target, "image", expected)
+            generated["quality"]["semanticSimilarity"] = round(score, 4)
+            if score >= MIN_SIMILARITY:
+                generated["replacementReason"] = "No licensed candidate passed visual validation"
+                return generated
+            target.unlink(missing_ok=True)
+            rejected_semantic += 1
+            scene["aiGenerationFailed"] = "VisualMismatch"
+        else:
+            scene["aiGenerationFailed"] = generation_scene.get("aiGenerationFailed", "GenerationUnavailable")
     return {"provider": "RankRush", "kind": "fallback", "title": scene["query"],
         "reason": "No media passed visual-textual validation" if rejected_semantic else "No verified licensed media found",
         "semanticRejectedCount": rejected_semantic}
@@ -377,10 +412,11 @@ def main():
     results = []
     used = set()
     fingerprints = set()
+    generation_budget = [max(0, 4 - sum(bool(scene.get("ai_prompt")) for scene in scenes))]
     for index, scene in enumerate(scenes):
         start = scene.get("visualStartWord", scene["startWord"]) if "startWord" in scene else starts[scene["sentence"]]
         scene["documentary"] = "sound" in scene
-        media = select_media(scene, directory / f"scene-{index}", used, fingerprints)
+        media = select_media(scene, directory / f"scene-{index}", used, fingerprints, generation_budget)
         results.append({**media, "query": scene["query"], "start": 0 if index == 0 else words[start]["start"],
             **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor", "aiGenerationFailed") if key in scene},
             "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {}),
