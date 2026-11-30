@@ -1,0 +1,122 @@
+name: RankRush - Criar cortes (AutoClip)
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: ID ou link da execucao anterior do RankRush (deixe vazio para arquivo)
+        required: false
+        type: string
+      artifact:
+        description: Nome do artefato da execucao anterior
+        type: string
+        default: rankrush-manual
+        required: false
+      source_file:
+        description: Alternativa - arquivo proprio em inputs/ do repositorio
+        type: string
+        required: false
+      language:
+        description: Idioma da narracao
+        type: choice
+        options: [pt,en,es]
+        default: pt
+      count:
+        description: Quantidade de cortes (1-10)
+        type: number
+        default: 5
+      minimum:
+        description: Duracao minima por corte em segundos
+        type: number
+        default: 15
+      maximum:
+        description: Duracao maxima por corte em segundos
+        type: number
+        default: 45
+      format:
+        description: Formato
+        type: choice
+        options: ['9:16', '16:9', '1:1']
+        default: '9:16'
+      captions:
+        description: Legendas adicionais (off = sem novas legendas)
+        type: choice
+        options: ['off',plain,animated,highlight,selective]
+        default: 'off'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Validate source
+        id: source
+        env:
+          SOURCE_RUN: ${{ inputs.source_run }}
+          SOURCE_FILE: ${{ inputs.source_file }}
+        run: |
+          python - <<'PY'
+          import os,re
+          from pathlib import Path
+          run=os.environ.get("SOURCE_RUN","").strip()
+          file=os.environ.get("SOURCE_FILE","").strip()
+          if bool(run)==bool(file):
+              raise ValueError("Choose one source: previous run OR an inputs/ file.")
+          if run:
+              match=re.fullmatch(r"(?:https://github\.com/noirmindofficiall-star/rankrush/actions/runs/)?(\d+)/?",run)
+              if not match:
+                  raise ValueError("Invalid RankRush run identifier")
+              value=match.group(1)
+          else:
+              path=Path(file)
+              if not path.resolve().is_relative_to(Path("inputs").resolve()) or not path.is_file() or path.suffix.lower() not in (".mp4",".mov",".mkv",".webm"):
+                  raise ValueError("Source must be an existing video in inputs/")
+              value=""
+          with open(os.environ["GITHUB_OUTPUT"],"a") as output:
+              output.write("run_id="+value+"\n")
+          PY
+      - name: Download previous RankRush video
+        if: steps.source.outputs.run_id != ''
+        uses: actions/download-artifact@v6
+        with:
+          name: ${{ inputs.artifact }}
+          path: source-artifact
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install faster-whisper==1.1.1 'numpy<2' opencv-python-headless==4.11.0.86 pillow
+      - name: Create selected clips
+        env:
+          SOURCE_RUN: ${{ steps.source.outputs.run_id }}
+          SOURCE_FILE: ${{ inputs.source_file }}
+          LANGUAGE: ${{ inputs.language }}
+          COUNT: ${{ inputs.count }}
+          MINIMUM: ${{ inputs.minimum }}
+          MAXIMUM: ${{ inputs.maximum }}
+          FORMAT: ${{ inputs.format }}
+          CAPTIONS: ${{ inputs.captions }}
+        run: |
+          if [ -n "$SOURCE_RUN" ]; then
+            SOURCE_FILE=source-artifact/video.mp4
+            test -f "$SOURCE_FILE" || { echo "Choose an artifact containing the final video.mp4"; exit 1; }
+            REPORT=source-artifact/narration-report.json
+            CREDITS=source-artifact/publication.txt
+          else
+            REPORT=unused-report.json
+            CREDITS=unused-credits.txt
+          fi
+          python scripts/autoclip.py --source "$SOURCE_FILE" --report "$REPORT" --credits "$CREDITS" --language "$LANGUAGE" --count "$COUNT" --minimum "$MINIMUM" --maximum "$MAXIMUM" --format "$FORMAT" --captions "$CAPTIONS"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rankrush-autoclip
+          path: out/clips/
+          if-no-files-found: error
+          retention-days: 7

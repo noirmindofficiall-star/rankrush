@@ -6,6 +6,8 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/oswald";
 import "@fontsource-variable/libre-baskerville";
 
+type CaptionMode = "off" | "plain" | "animated" | "highlight" | "selective";
+
 type Scene = {
   start: number;
   kind: "image" | "video" | "fallback" | "map" | "black";
@@ -14,7 +16,7 @@ type Scene = {
   graphic?: Graphic;
   camera?: "still" | "push" | "pull" | "pan" | "depth";
   transition?: "cut" | "fade" | "flash" | "wipe";
-  caption?: "off" | "plain" | "highlight";
+  caption?: CaptionMode;
   foregroundFile?: string;
   focalPoint?: [number, number];
   depthStrength?: number;
@@ -39,11 +41,12 @@ export type NarrationProps = {
   format?: "9:16" | "16:9";
   headline?: string;
   brand?: string;
+  captionMode?: CaptionMode | "auto";
 };
 
 export const Narrated: React.FC<NarrationProps> = ({
   words, voice, scenes = [], audioFile = "narration.wav", niche = "rankings",
-  format = "9:16", headline, brand = "RankRush",
+  format = "9:16", headline, brand = "RankRush", captionMode: globalCaption = "auto",
 }) => {
   const [fontHandle] = React.useState(() => delayRender("Loading bundled fonts"));
   React.useEffect(() => {
@@ -56,13 +59,14 @@ export const Narrated: React.FC<NarrationProps> = ({
   const wide = format === "16:9";
   const documentary = niche === "terror_misterios";
   const activeScene = scenes.find((scene, i) => seconds >= scene.start && (i === scenes.length-1 || seconds < scenes[i+1].start));
-  const captionMode = activeScene?.caption ?? (documentary ? "off" : "highlight");
+  const captionMode = globalCaption !== "auto" ? globalCaption : activeScene?.caption ?? (documentary ? "off" : "highlight");
+  const showCaptions = captionMode !== "off" && captionMode !== "selective";
   const ranking = niche === "rankings";
   const active = words.findIndex(word => seconds >= word.start && seconds < word.end);
   const last = words.reduce((index, word, i) => word.start <= seconds ? i : index, -1);
   const groups: {start: number; end: number}[] = [];
   let start = 0;
-  for (let index = 0; captionMode !== "off" && index < words.length; index++) {
+  for (let index = 0; showCaptions && index < words.length; index++) {
     const word = words[index];
     const length = words.slice(start, index + 1).map(item => item.text).join(" ").length;
     if (index > start && (length > (wide ? 40 : 26) || index - start >= (wide ? 6 : 4) ||
@@ -72,9 +76,10 @@ export const Narrated: React.FC<NarrationProps> = ({
       start = index;
     }
   }
-  if (captionMode !== "off" && words.length > start) groups.push({start, end: words.length});
+  if (showCaptions && words.length > start) groups.push({start, end: words.length});
   const current = groups.find(group => last >= group.start && last < group.end);
   const group = current ? words.slice(current.start, current.end) : [];
+  const captionEntrance = current ? Math.min(1,Math.max(0,(seconds-words[current.start].start)*8)) : 0;
   const visible = current && seconds <= words[current.end - 1].end + 0.25;
   const top = wide ? 110 : 160;
   const margin = wide ? 120 : 90;
@@ -123,7 +128,7 @@ export const Narrated: React.FC<NarrationProps> = ({
                 <AbsoluteFill style={{background: "radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.52) 100%)"}} />
                 <svg width="100%" height="100%" style={{position:"absolute", inset:0, opacity:.075, mixBlendMode:"soft-light"}}><filter id={`grain-${index}`}><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves={3} seed={Math.floor(local / 3) % 50}/></filter><rect width="100%" height="100%" filter={`url(#grain-${index})`}/></svg>
               </>}
-              {documentary && scene.overlay && <AbsoluteFill style={{alignItems:"center", justifyContent:"center", padding:margin, textAlign:"center", fontSize:wide ? 58 : 48, color:style.accent, textShadow:"0 2px 8px black", opacity:entrance}}>{scene.overlay}</AbsoluteFill>}
+              {scene.overlay && <AbsoluteFill style={{alignItems:"center", justifyContent:"center", padding:margin, textAlign:"center", fontSize:wide ? 58 : 48, color:style.accent, textShadow:"0 2px 8px black", opacity:entrance}}>{scene.overlay}</AbsoluteFill>}
               {index > 0 && transition !== "cut" && local < 9 && <AbsoluteFill style={{backgroundColor:transition === "flash" ? "#fff" : style.shade, opacity:transition === "wipe" ? 1 : interpolate(local,[0,9],[transition === "flash" ? .45 : .8,0]), transform:transition === "wipe" ? `translateX(${local/9*100}%)` : undefined}} />}
               {scene.kind !== "black" && scene.lighting && scene.lighting !== "natural" && <AbsoluteFill style={{pointerEvents:"none", background:scene.lighting === "soft" ? "radial-gradient(ellipse at 30% 20%,rgba(255,230,200,.15),transparent 60%)" : scene.lighting === "dramatic" ? "linear-gradient(120deg,rgba(0,0,0,.23),transparent 55%,rgba(0,0,0,.30))" : "radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.24))"}}/>}
               {scene.memeText && <div style={{position:"absolute",left:margin,right:margin,top:height*.42,textAlign:"center",fontSize:wide ? 62 : 58,fontWeight:800,overflowWrap:"anywhere",textShadow:"0 3px 6px #000,0 0 22px #000",opacity:entrance,color:"white"}}>{scene.memeText}</div>}
@@ -156,14 +161,15 @@ export const Narrated: React.FC<NarrationProps> = ({
       ) : scenes.length === 0 && (
         <div style={{position: "absolute", top: 180, left: margin, fontSize: 65, fontWeight: 900}}>{brand || "Voice test"} · {voice}</div>
       ))}
-      {captionMode !== "off" && visible && current && (
+      {showCaptions && visible && current && (
         <div style={{
           position: "absolute", left: wide ? width * 0.14 : 140, right: wide ? width * 0.14 : 140,
           top: wide ? height * (activeScene?.graphic ? .78 : .69) : activeScene?.graphic ? 1450 : 1190, height: wide ? 170 : 220,
           display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", padding: 16,
         }}>
           <div style={{display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "baseline",
-            gap: "6px 18px", width: "100%", minWidth: 0, fontFamily: "Inter Variable, Arial, sans-serif",
+            gap: "6px 18px", opacity: captionMode === "animated" ? .65+.35*captionEntrance : 1,
+            transform: captionMode === "animated" ? `translateY(${(1-captionEntrance)*10}px)` : undefined, width: "100%", minWidth: 0, fontFamily: "Inter Variable, Arial, sans-serif",
             fontSize: group.some(word=> word.text.length>18) ? 42 : wide ? 64 : 72, lineHeight: 1.12, fontWeight: 800, textAlign: "center",
             textShadow: "0 2px 6px #000, 0 0 12px #000, 0 3px 14px #000"}}>
             {group.map((word, index) => (
