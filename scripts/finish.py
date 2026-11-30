@@ -55,14 +55,27 @@ def review(props, episode):
     mix = json.loads((OUT/"mix-report.json").read_text())
     duration = float(probe["format"]["duration"])
     warnings = []
+    critical = []
     scenes = props.get("scenes", [])
+    semantic_checked = 0
+    if abs(duration - episode["duration"]) > 1:
+        critical.append("Final video duration differs from planned duration")
+    if any(scene["start"] < 0 or scene["start"] >= duration for scene in scenes) or any(b["start"] <= a["start"] for a, b in zip(scenes, scenes[1:])):
+        critical.append("Scene timeline is invalid")
     for i, scene in enumerate(scenes):
         quality = scene.get("quality")
         for detail in scene.get("enhancement", []):
             if "unavailable" in detail or "limit reached" in detail:
                 warnings.append(f"Scene {i+1}: {detail}")
         if scene["kind"] == "fallback":
-            warnings.append(f"Scene {i+1}: fallback visual")
+            critical.append(f"Scene {i+1}: no acceptable replacement visual")
+        if scene.get("expectedVisual") and scene["kind"] in ("image", "video"):
+            if quality and "semanticSimilarity" in quality:
+                semantic_checked += 1
+                if quality["semanticSimilarity"] < .20:
+                    critical.append(f"Scene {i+1}: visual relevance score below threshold")
+            elif scene.get("provider") != "Custom visual":
+                warnings.append(f"Scene {i+1}: visual relevance requires review")
         if quality and (quality["cropRetention"] < .4 or min(quality["width"],quality["height"]) < 480 or quality["sharpness"] < 2):
             warnings.append(f"Scene {i+1}: low visual quality or substantial crop")
         if quality and quality["brightness"] < (15 if episode["niche"]=="terror_misterios" else 32):
@@ -70,22 +83,28 @@ def review(props, episode):
     words = props.get("words", [])
     if any(len(w["text"]) > 28 for w in words):
         warnings.append("Long subtitle words may require visual review")
-    if any(w["end"] < w["start"] or w["end"] > duration+.1 for w in words):
-        warnings.append("Invalid subtitle timing")
+    if any(w["end"] < w["start"] or w["start"] < 0 or w["end"] > duration+.1 for w in words) or any(b["start"] < a["start"] for a,b in zip(words, words[1:])):
+        critical.append("Invalid subtitle timing")
+    if props.get("voice") == "original" and " ".join(w["text"] for w in words) != " ".join(episode["script"].split()):
+        critical.append("Original narration transcript changed")
     if not -19 <= float(mix["output_i"]) <= -13 or float(mix["output_tp"]) > -1:
-        warnings.append("Audio mastering outside target")
+        critical.append("Audio mastering outside target")
     # Decode the final file to catch broken frames/audio.
     decoded = subprocess.run(["ffmpeg", "-hide_banner", "-v", "error", "-i", str(OUT/"video.mp4"), "-f", "null", "-"],
                              capture_output=True, text=True)
     if decoded.returncode or decoded.stderr.strip():
-        warnings.append("Decoder reported errors")
+        critical.append("Decoder reported errors")
     black = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(OUT/"video.mp4"), "-an", "-vf",
         "blackdetect=d=0.5:pix_th=0.10", "-f", "null", "-"], capture_output=True, text=True)
     intervals = [{"start": float(a), "end": float(b)} for a,b in re.findall(r"black_start:([0-9.]+) black_end:([0-9.]+)", black.stderr)]
-    if intervals and episode["niche"] != "terror_misterios":
-        warnings.append("Black intervals detected; verify whether intentional")
+    for interval in intervals:
+        planned_black = any(scene["kind"] == "black" and interval["start"] >= scene["start"]-.2 and interval["end"] <= (scenes[i+1]["start"] if i+1<len(scenes) else duration)+.2 for i,scene in enumerate(scenes))
+        if not planned_black:
+            warnings.append(f"Unplanned black interval {interval['start']:.1f}–{interval['end']:.1f} seconds")
     report = {"previewOnly": episode.get("previewOnly",False), "blackIntervals": intervals, "durationSeconds": duration, "expectedSeconds": episode["duration"], "audioLUFS": mix["output_i"],
               "truePeakDb": mix["output_tp"], "sceneCount": len(scenes), "warnings": warnings,
+              "criticalIssues": critical, "semanticCheckedScenes": semantic_checked,
+              "status": "needs_review" if critical or warnings else "technical_checks_passed",
               "note": "Visual relevance, subtitle layout and intentional black frames require human review."}
     (OUT/"quality-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     if decoded.returncode:
