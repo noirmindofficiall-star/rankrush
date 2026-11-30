@@ -1,0 +1,59 @@
+name: RankRush - Testar vozes Gemini
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audition:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Generate voice samples
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python - <<'PY'
+          import sys
+          import time
+          import wave
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import gemini_tts
+
+          text = ("Essa história não existe na internet. Eu procurei. Em sites de "
+                  "folclore, em fóruns, em livro, em podcast. Nada. Ela foi contada "
+                  "por uma senhora cega, do interior de Alagoas, às onze e quarenta "
+                  "e cinco da noite. Porque, segundo ela, depois da meia-noite... "
+                  "essa história não podia mais ser contada.")
+          out = Path("voice-samples")
+          out.mkdir()
+          failures = []
+          for voice in ("Algieba", "Charon", "Achird"):
+              gemini_tts.VOICES["male"] = voice
+              path = out / f"{voice}.wav"
+              try:
+                  gemini_tts.synthesize(text, "pt", "male", "Brazil", path, "terror_misterios")
+                  with wave.open(str(path), "rb") as audio:
+                      assert audio.getnframes() > 0
+                      print(f"{voice}: {audio.getnframes() / audio.getframerate():.2f} seconds")
+              except Exception as error:
+                  print(f"{voice}: {type(error).__name__}")
+                  if isinstance(error, RuntimeError):
+                      print(str(error))
+                  failures.append(voice)
+              time.sleep(15)
+          if failures:
+              raise SystemExit("Voice samples failed: " + ", ".join(failures))
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: gemini-voice-samples
+          path: voice-samples/*.wav
+          retention-days: 7
+          if-no-files-found: warn
