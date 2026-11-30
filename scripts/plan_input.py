@@ -9,6 +9,7 @@ import os
 from episode import NICHES, validate
 
 MODEL="Qwen/Qwen2.5-1.5B-Instruct"
+ALAGOAS_SOURCE="https://www.gov.br/incra/pt-br/assuntos/governanca-fundiaria/relatorio-de-analise-de-mercados-de-terras/AL_RAMT_2024.pdf"
 SENTENCE_END=re.compile(r"[.!?…][\"')\]]?$")
 SHOTS={"wide","medium","close","detail"}
 TIMES={"day","dusk","night","dawn","unspecified"}
@@ -198,8 +199,16 @@ def plan(intake, settings, director):
                     raise RuntimeError(f"Planning failed at scene {group[0]['id']}: {error}") from error
     if " ".join(row["narration"] for row in planned)!=" ".join(text.split()):
         raise RuntimeError("Chronological narration integrity failed")
+    sources=[]
+    if niche in ("terror_misterios", "geografia", "historia", "viagens"):
+        for row in planned[1:]:
+            if row["beat"] == "explanation" and re.search(r"\bAlagoas\b", row["narration"], re.IGNORECASE):
+                # Representative regional marker, not an asserted incident location.
+                row.update(map_country="076", map_point=[-36.7,-9.6], map_label="Alagoas, Brasil")
+                sources.append(ALAGOAS_SOURCE)
+                break
     episode={"title":settings["theme"][:100],"description":"Audiovisual adaptation of the supplied narration; source facts and visual references require review.",
-             "headline":settings["theme"][:75],"caption_mode":settings.get("caption_mode","auto"),"scenes":planned}
+             "headline":settings["theme"][:75],"caption_mode":settings.get("caption_mode","auto"),"scenes":planned,"sources":sources}
     validated=validate(settings,episode)
     report={"model":MODEL,"sceneCount":len(planned),"originalWordCount":len(text.split()),"preservedWords":True,
             "timeSource":"original audio word timestamps" if times else "spoken order; TTS timing pending",
