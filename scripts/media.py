@@ -1,11 +1,13 @@
 """Download licensed scene media and record provenance for the rendered episode."""
 import argparse
 import html
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 import numpy as np
@@ -75,6 +77,47 @@ def pexels_media(scene, key):
         yield {"provider": "Pexels", "title": scene["query"], "author": photo["photographer"],
             "license": "Pexels License", "licenseUrl": "https://www.pexels.com/license/",
             "source": photo["url"], "url": photo["src"]["large2x"], "kind": "image"}
+
+def pixabay_query(endpoint, params, key):
+    # Pixabay requires API responses to be cached for 24 hours.
+    cache = Path(".rankrush-cache/pixabay")
+    cache.mkdir(parents=True, exist_ok=True)
+    cache_id = hashlib.sha256((endpoint + "?" + urllib.parse.urlencode(params)).encode()).hexdigest()
+    path = cache / (cache_id + ".json")
+    if path.is_file() and time.time() - path.stat().st_mtime < 86400:
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    data = get_json(endpoint, {**params, "key": key})
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data), encoding="utf-8")
+    temporary.replace(path)
+    return data
+
+def pixabay_media(scene, key):
+    params = {"q": scene["query"][:100], "safesearch": "true", "per_page": 5}
+    license_url = "https://pixabay.com/service/license-summary/"
+    videos = pixabay_query("https://pixabay.com/api/videos/", params, key)
+    for item in videos.get("hits", []):
+        candidates = [item.get("videos", {}).get(size, {}) for size in ("medium", "small", "tiny")]
+        best = next((file for file in candidates if file.get("url", "").startswith("https://")
+                     and 0 < file.get("size", 0) < MAX_BYTES), None)
+        if best and item.get("pageURL") and item.get("user"):
+            yield {"provider": "Pixabay", "title": item.get("tags") or scene["query"],
+                   "author": item["user"], "license": "Pixabay Content License",
+                   "licenseUrl": license_url, "source": item["pageURL"],
+                   "url": best["url"], "kind": "video"}
+    orientation = "horizontal" if scene.get("format") == "16:9" else "vertical"
+    images = pixabay_query("https://pixabay.com/api/", {**params, "image_type": "photo",
+                           "orientation": orientation}, key)
+    for item in images.get("hits", []):
+        url = item.get("largeImageURL") or item.get("webformatURL")
+        if url and url.startswith("https://") and item.get("pageURL") and item.get("user"):
+            yield {"provider": "Pixabay", "title": item.get("tags") or scene["query"],
+                   "author": item["user"], "license": "Pixabay Content License",
+                   "licenseUrl": license_url, "source": item["pageURL"],
+                   "url": url, "kind": "image"}
 
 def openverse_media(scene):
     data = get_json("https://api.openverse.org/v1/images/",
@@ -203,7 +246,12 @@ def select_media(scene, stem, used, fingerprints=None):
         if generated:
             return generated
     key = os.getenv("PEXELS_API_KEY")
-    sources = [lambda: pexels_media(scene, key)] if key and not scene.get("documentary") else []
+    pixabay_key = os.getenv("PIXABAY_API_KEY")
+    sources = []
+    if pixabay_key and scene.get("provider") == "pixabay":
+        sources.append(lambda: pixabay_media(scene, pixabay_key))
+    if key and not scene.get("documentary"):
+        sources.append(lambda: pexels_media(scene, key))
     if scene.get("provider") == "openverse":
         sources.append(lambda: openverse_media(scene))
     sources.append(lambda: commons_media(scene))
@@ -211,6 +259,8 @@ def select_media(scene, stem, used, fingerprints=None):
         sources.append(lambda: openverse_media(scene))
     if key and scene.get("documentary"):
         sources.append(lambda: pexels_media(scene, key))
+    if pixabay_key and scene.get("provider") != "pixabay":
+        sources.append(lambda: pixabay_media(scene, pixabay_key))
     for source in sources:
         try:
             best = None
