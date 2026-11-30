@@ -1,0 +1,65 @@
+name: RankRush - Importar audio ou roteiro
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Link publico de arquivo (Drive) ou caminho em inputs/
+        required: true
+        type: string
+      kind:
+        description: Tipo de entrada
+        required: true
+        type: choice
+        options: [script,audio]
+        default: script
+      language:
+        description: Idioma da narracao
+        type: choice
+        options: [pt,en,es]
+        default: pt
+      brief:
+        description: PDF ou TXT de direcao visual opcional (link ou inputs/)
+        required: false
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/intake.py'
+      - 'scripts/test_intake.py'
+      - 'scripts/episode.py'
+      - 'scripts/narrate.py'
+      - '.github/workflows/intake.yml'
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install input processing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa espeak-ng fonts-dejavu-core
+          python -m pip install faster-whisper==1.1.1 'numpy<2' reportlab pillow
+      - name: Import requested source
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RR_SOURCE: ${{ inputs.source }}
+          RR_KIND: ${{ inputs.kind }}
+          RR_LANGUAGE: ${{ inputs.language }}
+          RR_BRIEF: ${{ inputs.brief }}
+        run: python scripts/intake.py --source "$RR_SOURCE" --kind "$RR_KIND" --language "$RR_LANGUAGE" --brief "$RR_BRIEF" --repository-inputs-only
+      - name: Test PDF, TXT and audio with real OCR and Whisper
+        if: github.event_name == 'pull_request'
+        run: python scripts/test_intake.py
+      - uses: actions/upload-artifact@v6
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: rankrush-intake
+          path: out/intake/
+          if-no-files-found: error
+          retention-days: 7
