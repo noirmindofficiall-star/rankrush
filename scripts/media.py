@@ -128,12 +128,12 @@ def nasa_media(scene):
             metadata = (item.get("data") or [{}])[0]
             nasa_id = metadata.get("nasa_id", "")
             center = metadata.get("center", "")
-            if not re.fullmatch(r"[A-Za-z0-9_-]+", nasa_id) or not center:
+            if not re.fullmatch(r"[A-Za-z0-9 _.-]{1,300}", nasa_id) or not center:
                 continue
             rights = " ".join(str(metadata.get(field, "")) for field in ("copyright", "description", "secondary_creator"))
             if re.search(r"copyright|all rights reserved|used with permission|courtesy of", rights, re.I):
                 continue
-            manifest = get_json(base + "/asset/" + urllib.parse.quote(nasa_id), {})
+            manifest = get_json(base + "/asset/" + urllib.parse.quote(nasa_id, safe=""), {})
             extensions = (".mp4",) if kind == "video" else (".jpg", ".jpeg", ".png")
             urls = [entry.get("href", "") for entry in manifest.get("collection", {}).get("items", [])]
             urls = [url.replace("http://", "https://", 1) for url in urls
@@ -141,14 +141,16 @@ def nasa_media(scene):
                     and urllib.parse.urlparse(url).path.lower().endswith(extensions)]
             if not urls:
                 continue
-            url = min(urls, key=lambda value: (0 if "~medium." in value else 1 if "~small." in value else 2 if "~large." in value else 3))
+            raw_url = min(urls, key=lambda value: (0 if "~medium." in value else 1 if "~small." in value else 2 if "~large." in value else 3))
+            parts = urllib.parse.urlsplit(raw_url)
+            url = urllib.parse.urlunsplit(parts._replace(path=urllib.parse.quote(parts.path, safe="/%")))
             creator = metadata.get("photographer") or metadata.get("secondary_creator")
             yield {"provider": "NASA Image and Video Library",
                    "title": metadata.get("title") or scene["query"],
                    "author": "NASA/" + center + ("; " + creator if creator else ""),
                    "license": "NASA media use guidelines (review individual source)",
                    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
-                   "source": "https://images.nasa.gov/details/" + nasa_id,
+                   "source": "https://images.nasa.gov/details/" + urllib.parse.quote(nasa_id, safe=""),
                    "url": url, "kind": kind}
 
 def openverse_media(scene):
