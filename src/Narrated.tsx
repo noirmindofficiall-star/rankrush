@@ -12,6 +12,8 @@ type Scene = {
   start: number;
   kind: "image" | "video" | "fallback" | "map" | "black";
   mapCountry?: string;
+  mapPoint?: [number, number];
+  mapLabel?: string;
   route?: [number, number][];
   graphic?: Graphic;
   camera?: "still" | "push" | "pull" | "pan" | "depth";
@@ -120,7 +122,7 @@ export const Narrated: React.FC<NarrationProps> = ({
                 <Img src={staticFile(scene.file)} style={{width: "100%", height: "100%", objectFit: "cover", objectPosition:position, transformOrigin:position, filter, transform: `scale(${zoom}) translateX(${move}px)`}} />
               )}
               {scene.kind === "image" && scene.foregroundFile && <Img src={staticFile(scene.foregroundFile)} style={{position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:position, transformOrigin:position, filter, transform:`scale(${zoom+progress*(scene.depthStrength ?? .025)}) translateX(${-move*.6}px)`}} />}
-              {scene.kind === "map" && scene.mapCountry && <CountryMap country={scene.mapCountry} accent={style.accent} shade={style.shade} route={scene.route} />}
+              {scene.kind === "map" && scene.mapCountry && <CountryMap country={scene.mapCountry} accent={style.accent} shade={style.shade} route={scene.route} point={scene.mapPoint} label={scene.mapLabel} />}
               {scene.kind === "fallback" && (
                 <AbsoluteFill style={{background: `linear-gradient(160deg, ${style.shade}, #101827)`, alignItems: "center", justifyContent: "center"}}>
                   <div style={{fontSize: wide ? 90 : 80, fontWeight: 800, textAlign: "center", padding: margin}}>{documentary ? "" : scene.label}</div>
