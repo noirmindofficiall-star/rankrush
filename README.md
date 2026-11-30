@@ -98,3 +98,23 @@ sobreposição, reenquadra com OpenCV e renderiza os cortes por FFmpeg.
 Se não houver trechos suficientes, entrega apenas os cortes encontrados.
 O ZIP rankrush-autoclip inclui MP4s, miniaturas, textos de publicação e manifest.json.
 Os cortes não são publicados automaticamente.
+
+### Importar vídeos por links
+
+O AutoClip também aceita source_url. Um link público de arquivo baixável (MP4,
+MOV, MKV ou WebM) ou de um arquivo individual no Google Drive pode ser usado
+diretamente. Para páginas do YouTube, Instagram, TikTok ou Facebook, informe a
+página em source_url e o link do arquivo disponibilizado legalmente em download_url.
+Use a exportação oficial de um vídeo próprio ou solicite o arquivo ao titular.
+O Google Drive deve permitir a visualização e o download sem login. Se uma
+página de login ou confirmação for retornada, use outro link de download autorizado.
+Não utilize links privados, temporários com chaves, ou arquivos confidenciais:
+este é um repositório público e as execuções podem tornar a informação visível.
+
+Escolha rights: own (próprio, com direitos de todos os elementos), permission
+(permissão expressa para cortes e uso comercial), cc_by, cc_by_sa (manter a mesma
+licença no derivado), cc0 ou public_domain. Informe autor, licença/link e
+atribuição em credit quando aplicável. O sistema registra a declaração e a
+origem em source-provenance.json e publication.txt; não certifica direitos.
+Não há download de páginas sociais sem arquivo autorizado, cookies ou serviços
+pagos. Limite de 500 MB e 30 minutos por arquivo.
