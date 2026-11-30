@@ -74,3 +74,27 @@ processamento 2.5D existente; este recurso não gera clipes de vídeo por difus�
 Modelos: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
 https://huggingface.co/latent-consistency/lcm-lora-sdv1-5
 https://huggingface.co/OpenVINO/stable-diffusion-v1-5-int8-ov
+
+## Cortes opcionais (AutoClip) e legendas
+
+Para criar o vídeo inteiro, use o workflow RankRush - Criar video como normalmente.
+A escolha caption_mode permite auto, off, plain, animated, highlight ou selective.
+Em off, não há legenda automática de narração, mesmo se uma cena tiver caption
+configurado. Títulos, mapas e textos editoriais explícitos continuam visíveis.
+Em selective, apenas textos editoriais aparecem. Auto mantém as regras atuais
+do nicho e do pacote, inclusive a configuração por cena.
+
+O workflow RankRush - Criar cortes (AutoClip) só é disparado manualmente.
+Informe o ID ou URL de uma execução anterior com o artefato rankrush-manual
+(que contém video.mp4), ou um vídeo próprio carregado na pasta inputs/ do repositório.
+O repositório é público; utilize arquivos que possam ser públicos.
+Escolha 1–10 cortes, duração mínima/máxima (8–90s), idioma, proporção e legenda.
+O padrão de cortes é legenda off. Legendas já incorporadas no arquivo-fonte
+não podem ser removidas; para cortes sem legenda, gere o vídeo-fonte com off.
+
+O módulo usa tempos do relatório de narração quando disponível, ou Whisper
+local para transcrever outros vídeos, identifica frases e ganchos, evita
+sobreposição, reenquadra com OpenCV e renderiza os cortes por FFmpeg.
+Se não houver trechos suficientes, entrega apenas os cortes encontrados.
+O ZIP rankrush-autoclip inclui MP4s, miniaturas, textos de publicação e manifest.json.
+Os cortes não são publicados automaticamente.
