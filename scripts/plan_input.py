@@ -117,9 +117,15 @@ def clean_row(row, part, niche):
         query = (query + " " + expected)[:150].strip()
         if len(set(re.findall(r"\w+", query.lower())))<3:
             raise ValueError("Model search phrase and visual description are too generic")
+    # The visual description is requested in English and supplies useful stock-media terms
+    # even when the multilingual model writes the search query in the narration language.
+    if len(expected.split()) >= 3:
+        query = (expected.rstrip(".") + " " + query)[:150].strip()
     shot=row.get("shot","medium")
     beat=row.get("beat","explanation")
     time=row.get("time_of_day","unspecified")
+    if re.search(r"\b(madrugada|dawn|amanecer|amanhecer)\b",part["text"],re.IGNORECASE):
+        time="dawn"
     sound=row.get("sound","drone")
     if shot not in SHOTS or beat not in BEATS or time not in TIMES or sound not in SOUNDS:
         raise ValueError("Invalid editorial direction")
