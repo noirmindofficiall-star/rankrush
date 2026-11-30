@@ -37,7 +37,7 @@ def editorial_direction(scene, index, count, terror):
         "transition": ("cut", "fade", "flash", "wipe"),
         "camera": ("still", "push", "pull", "pan", "depth"),
         "effect": ("none", "impact", "whoosh", "pop"),
-        "caption": ("off", "plain", "highlight"),
+        "caption": ("off", "plain", "animated", "highlight", "selective"),
     }.items():
         if result[key] not in choices:
             raise ValueError(f"Invalid {key}")
@@ -55,6 +55,8 @@ def editorial_direction(scene, index, count, terror):
     }.items():
         if result[key] not in choices:
             raise ValueError(f"Invalid {key}")
+    if scene.get("overlay"):
+        result["overlay"] = text(scene["overlay"], "overlay", 140)
     if "meme_text" in scene:
         if role != "humor":
             raise ValueError("meme_text requires a humor beat")
@@ -148,6 +150,11 @@ def validate(settings, episode):
     sources = strings(episode.get("sources", []), "sources", 30)
     if any(not url.startswith("https://") for url in sources):
         raise ValueError("Factual sources must be HTTPS links")
+    caption_mode = settings.get("caption_mode", "auto")
+    if caption_mode == "auto":
+        caption_mode = episode.get("caption_mode", "auto")
+    if caption_mode not in ("auto", "off", "plain", "animated", "highlight", "selective"):
+        raise ValueError("Invalid caption mode")
     preview = episode.get("preview_only", False)
     if type(preview) is not bool:
         raise ValueError("preview_only must be boolean")
@@ -218,7 +225,7 @@ def validate(settings, episode):
     if len(script) > 7000:
         raise ValueError("Narration exceeds 7000 characters")
     return {"niche": niche, "language": language, "format": fmt, "voice": gender,
-            "previewOnly": preview, "duration": duration, "theme": theme, "country": country, "brand": brand,
+            "captionMode": caption_mode, "previewOnly": preview, "duration": duration, "theme": theme, "country": country, "brand": brand,
             "headline": headline, "title": title, "description": description, "keywords": keywords,
             "tags": tags, "hashtags": hashtags, "sources": sources, "script": script, "scenes": media}
 
@@ -228,6 +235,7 @@ def load_config(path):
         return validate(data["settings"], data["episode"])
     settings = {key: os.environ["RR_" + key.upper()] for key in
         ("niche", "language", "format", "voice", "duration", "theme", "country", "brand")}
+    settings["caption_mode"] = os.environ.get("RR_CAPTION_MODE", "auto")
     return validate(settings, json.loads(os.environ["RR_PACKAGE"]))
 
 def run_python(path, *args):
@@ -252,7 +260,7 @@ def main():
     run_python("scripts/media.py", "--scenes", str(out / "scenes.json"))
     props_path = out / "props.json"
     props = json.loads(props_path.read_text(encoding="utf-8"))
-    props.update({key: data[key] for key in ("niche", "format", "headline", "brand")})
+    props.update({key: data[key] for key in ("niche", "format", "headline", "brand", "captionMode")})
     props_path.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     run_python("scripts/visual_enhance.py")
     run_python("scripts/mix_audio.py")
