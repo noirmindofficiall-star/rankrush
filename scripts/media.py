@@ -261,7 +261,7 @@ def try_generate(scene, stem):
         print("Local AI image generation unavailable:", type(error).__name__)
         return None
 
-def select_media(scene, stem, used, fingerprints=None, generation_budget=None, retry=True):
+def select_media(scene, stem, used, fingerprints=None, generation_budget=None, retry=True, reference_groups=None):
     fingerprints = fingerprints if fingerprints is not None else set()
     expected = scene.get("expected_visual")
     rejected_semantic = 0
@@ -381,6 +381,14 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
             prompt += ", lighting and time of day: " + scene["time_of_day"]
         generation_scene = {**scene, "ai_model": "sd15_lcm", "ai_prompt": prompt,
                             "ai_seed": int(hashlib.sha256(prompt.encode()).hexdigest()[:8], 16)}
+        group = scene.get("visual_group")
+        reference = reference_groups.get(group) if reference_groups and group else None
+        if reference:
+            generation_scene.update({
+                "ai_model": "ip_adapter", "ai_reference": reference["file"],
+                "ai_reference_credit": reference["author"],
+                "ai_reference_rights": reference["license"],
+            })
         generated = try_generate(generation_scene, stem)
         if generated:
             from semantic_visual import similarity, MIN_SIMILARITY
@@ -389,6 +397,9 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
             generated["quality"]["semanticSimilarity"] = round(score, 4)
             if score >= MIN_SIMILARITY:
                 generated["replacementReason"] = "No licensed candidate passed visual validation"
+                if reference:
+                    generated["referenceGroup"] = group
+                    generated["referenceFile"] = reference["file"]
                 return generated
             target.unlink(missing_ok=True)
             rejected_semantic += 1
@@ -413,14 +424,20 @@ def main():
     used = set()
     fingerprints = set()
     generation_budget = [max(0, 4 - sum(bool(scene.get("ai_prompt")) for scene in scenes))]
+    reference_groups = {}
     for index, scene in enumerate(scenes):
         start = scene.get("visualStartWord", scene["startWord"]) if "startWord" in scene else starts[scene["sentence"]]
         scene["documentary"] = "sound" in scene
-        media = select_media(scene, directory / f"scene-{index}", used, fingerprints, generation_budget)
+        media = select_media(scene, directory / f"scene-{index}", used, fingerprints, generation_budget,
+                             reference_groups=reference_groups)
+        group = scene.get("visual_group")
+        if group and media["kind"] == "image" and media.get("file") and (media.get("aiGenerated") or media.get("license") in {"Public domain", "CC0", "CC0 1.0"}):
+            reference_groups.setdefault(group, media)
         results.append({**media, "query": scene["query"], "start": 0 if index == 0 else words[start]["start"],
             **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor", "aiGenerationFailed") if key in scene},
             "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {}),
-            **({"expectedVisual": scene["expected_visual"]} if scene.get("expected_visual") else {})})
+            **({"expectedVisual": scene["expected_visual"]} if scene.get("expected_visual") else {}),
+            **({"visualGroup": group} if group else {})})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     Path("out/media-credits.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
