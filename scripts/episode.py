@@ -205,6 +205,10 @@ def validate(settings, episode):
             item["rank"] = rank
             if rank is not None:
                 ranks.append(rank)
+        if "media_kind" in scene:
+            if scene["media_kind"] not in ("image", "video", "any"):
+                raise ValueError("Invalid media kind")
+            item["media_kind"] = scene["media_kind"]
         for key in ("commons_file", "provider", "custom_file", "custom_credit", "custom_rights",
                     "custom_license_url", "custom_source", "ai_generated"):
             if key in scene:
