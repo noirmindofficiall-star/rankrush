@@ -10,6 +10,8 @@ from skimage import data
 from semantic_visual import similarity, MIN_SIMILARITY
 
 def main():
+    assert media.visual_description({"expected_visual": "A farm at dusk", "time_of_day": "dawn"}) == "A farm at dawn"
+    assert media.visual_description({"expected_visual": "A farm", "time_of_day": "night"}) == "A farm, night lighting"
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         astronaut = root / "astronaut.jpg"
