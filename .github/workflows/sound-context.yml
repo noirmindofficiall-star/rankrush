@@ -1,0 +1,27 @@
+name: RankRush - Testar som contextual
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/mix_audio.py'
+      - 'scripts/test_sound_context.py'
+      - '.github/workflows/sound-context.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sound:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install audio dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
+          python -m pip install 'numpy<2'
+      - name: Check audio mixing and cue timeline
+        run: python scripts/test_sound_context.py
