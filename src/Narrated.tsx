@@ -21,6 +21,7 @@ type Scene = {
   focalPoint?: [number, number];
   depthStrength?: number;
   lighting?: "natural" | "soft" | "dramatic" | "documentary";
+  time_of_day?: "day" | "dusk" | "night" | "dawn" | "unspecified";
   shot?: "auto" | "wide" | "medium" | "close" | "detail";
   memeText?: string;
   still?: boolean;
@@ -101,7 +102,9 @@ export const Narrated: React.FC<NarrationProps> = ({
         const framing = scene.shot === "close" ? 1.1 : scene.shot === "detail" ? 1.17 : 1;
         const zoom = framing * (scene.still || motion === "still" ? 1 : motion === "pull" ? 1+style.zoom*(1-progress) : motion === "pan" ? 1.12 : motion === "depth" ? 1.13+progress*.05 : 1+style.zoom*progress);
         const move = motion === "pan" && !scene.still ? (progress-.5)*width*.04 : motion === "depth" && !scene.still ? (progress-.5)*width*(scene.depthStrength ?? .02) : 0;
-        const filter = documentary ? "saturate(.48) sepia(.23) brightness(.79) contrast(.94) blur(.38px)" : niche === "luxo" ? "saturate(.8) contrast(1.1) sepia(.08)" : niche === "historia" ? "saturate(.77) sepia(.12)" : "contrast(1.02) saturate(1.04)";
+        const baseFilter = documentary ? "saturate(.48) sepia(.23) brightness(.79) contrast(.94) blur(.38px)" : niche === "luxo" ? "saturate(.8) contrast(1.1) sepia(.08)" : niche === "historia" ? "saturate(.77) sepia(.12)" : "contrast(1.02) saturate(1.04)";
+        const contextualGrade = scene.time_of_day === "night" ? "saturate(.88) brightness(.96)" : scene.time_of_day === "dusk" || scene.time_of_day === "dawn" ? "sepia(.07) saturate(.94)" : "";
+        const filter = `${baseFilter} ${contextualGrade}`.trim();
         const transition = scene.transition ?? (documentary ? "cut" : "fade");
         const entrance = interpolate(local, [0, 10], [0, 1], {extrapolateRight: "clamp"});
         const rank = scene.rank === undefined ? scenes.length - index : scene.rank;
