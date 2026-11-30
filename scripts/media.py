@@ -261,9 +261,20 @@ def try_generate(scene, stem):
         print("Local AI image generation unavailable:", type(error).__name__)
         return None
 
+def visual_description(scene):
+    description = scene.get("expected_visual")
+    time_of_day = scene.get("time_of_day")
+    if description and time_of_day in {"day", "dusk", "night", "dawn"}:
+        # The structured time is authoritative when the model prose contradicts it.
+        description = re.sub(r"\b(?:daylight|daytime|dusk|sunset|nighttime|night|dawn|sunrise)\b",
+                             time_of_day, description, flags=re.IGNORECASE)
+        if time_of_day not in description.casefold().split():
+            description += ", " + time_of_day + " lighting"
+    return description
+
 def select_media(scene, stem, used, fingerprints=None, generation_budget=None, retry=True, reference_groups=None):
     fingerprints = fingerprints if fingerprints is not None else set()
-    expected = scene.get("expected_visual")
+    expected = visual_description(scene)
     rejected_semantic = 0
 
     if scene.get("black"):
@@ -320,7 +331,8 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
                 try:
                     target = download(candidate, stem.with_name(stem.name + f"-{attempts}"))
                     quality = assess_visual(target, scene.get("format"), scene.get("documentary", False))
-                    if quality["brightness"] < 8 or quality["sharpness"] < 0.3:
+                    if (quality["brightness"] < 8 or quality["sharpness"] < 0.3
+                            or (scene.get("time_of_day") == "night" and quality["brightness"] > 155)):
                         target.unlink(missing_ok=True)
                         continue
                     fingerprint = quality["fingerprint"]
@@ -378,6 +390,8 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
         generation_budget[0] -= 1
         prompt = scene["generation_prompt"]
         if scene.get("time_of_day") not in (None, "unspecified"):
+            prompt = re.sub(r"\b(?:daylight|daytime|dusk|sunset|nighttime|night|dawn|sunrise)\b",
+                            scene["time_of_day"], prompt, flags=re.IGNORECASE)
             prompt += ", lighting and time of day: " + scene["time_of_day"]
         generation_scene = {**scene, "ai_model": "sd15_lcm", "ai_prompt": prompt,
                             "ai_seed": int(hashlib.sha256(prompt.encode()).hexdigest()[:8], 16)}
@@ -437,7 +451,8 @@ def main():
             **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor", "aiGenerationFailed") if key in scene},
             "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {}),
             **({"expectedVisual": scene["expected_visual"]} if scene.get("expected_visual") else {}),
-            **({"visualGroup": group} if group else {})})
+            **({"visualGroup": group} if group else {}),
+            **{key: scene[key] for key in ("time_of_day", "location", "period") if key in scene}})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     Path("out/media-credits.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
