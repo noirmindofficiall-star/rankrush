@@ -72,6 +72,7 @@ def prompt_for(group, context, brief, theme, language, niche):
         "period (string or unspecified), time_of_day (day/dusk/night/dawn/unspecified), shot (wide/medium/close/detail), "
         "beat (hook/explanation/reveal/humor/suspense/closing), sound (drone/wind/crickets/whistle_far/whistle_near/whistle_inside/silence), "
         "rank (integer or null, only for ranking). Keep distinct useful camera views. Respond in valid JSON.\n"
+        'Example shape (replace values with scene-specific details): [{"id":1,"label":"Fazenda","query":"Brazilian farm wooden cattle corral","expected_visual":"Empty farmhouse and wooden cattle enclosure at dawn","visual_group":"rural_farm","location":"Brazil","period":"unspecified","time_of_day":"dawn","shot":"wide","beat":"hook","sound":"crickets","rank":null}]\n'
         f"Language: {language}; niche: {niche}; theme: {theme}\n"
         f"Story context: {context[:8000]}\n"
         f"Visual brief: {brief[:8000]}\n"
@@ -105,6 +106,12 @@ def clean_row(row, part, niche):
         return value.strip()[:maximum]
     query=required("query",150)
     expected=required("expected_visual",350)
+    def contextual(key, maximum, default):
+        value = row.get(key)
+        return value.strip()[:maximum] if isinstance(value, str) and value.strip() else default
+    location = contextual("location", 100, "unspecified")
+    period = contextual("period", 80, "unspecified")
+    group = contextual("visual_group", 80, (location + " " + query).strip()[:80] if location != "unspecified" else query[:80])
     if len(query.split())<3:
         # Preserve the subject and use the model’s own concrete visual description.
         query = (query + " " + expected)[:150].strip()
@@ -117,8 +124,8 @@ def clean_row(row, part, niche):
     if shot not in SHOTS or beat not in BEATS or time not in TIMES or sound not in SOUNDS:
         raise ValueError("Invalid editorial direction")
     item={"narration":part["text"],"label":required("label",65),"query":query,
-          "expected_visual":expected,"visual_group":required("visual_group",80),
-          "location":required("location",100),"period":required("period",80),"time_of_day":time,
+          "expected_visual":expected,"visual_group":group,
+          "location":location,"period":period,"time_of_day":time,
           "shot":shot,"beat":beat,"transition":"cut" if niche=="terror_misterios" else "fade",
           "camera":"push" if shot in ("close","detail") else "pan","lighting":"natural","effect":"none",
           "generation_prompt":"Photorealistic documentary photography, "+expected+", natural textures, accurate lighting, no text."}
@@ -155,8 +162,8 @@ def plan(intake, settings, director):
                 section_ends.append(total)
     parts=chunks(text,times,100 if niche=="terror_misterios" else 30,section_ends=section_ends)
     planned=[]
-    for offset in range(0,len(parts),4):
-        group=parts[offset:offset+4]
+    for offset in range(0,len(parts),2):
+        group=parts[offset:offset+2]
         prompt=prompt_for(group,text,brief,settings["theme"],settings["language"],niche)
         if planned:
             groups=list(dict.fromkeys(row["visual_group"] for row in planned))
