@@ -282,6 +282,8 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
     if scene.get("map_country"):
         return {"provider": "Natural Earth", "kind": "map", "mapCountry": scene["map_country"],
             "title": "Natural Earth country map: " + scene["label"],
+            **({"mapPoint": scene["map_point"]} if scene.get("map_point") else {}),
+            **({"mapLabel": scene["map_label"]} if scene.get("map_label") else {}),
             "author": "Natural Earth contributors", "license": "Public domain",
             "licenseUrl": "https://www.naturalearthdata.com/about/terms-of-use/",
             "source": "https://www.naturalearthdata.com/", "changes": "Projected, colored and animated."}
