@@ -114,7 +114,7 @@ def storyboard(scenes, duration):
     entries = []
     for i, scene in enumerate(scenes):
         end = scenes[i+1]["start"] if i+1<len(scenes) else duration
-        entry = {key: scene[key] for key in ("label","query","kind","start","beat","camera","shot","visualAnchor","lighting","music_level","file","originalFile","focalPoint","enhancement") if key in scene}
+        entry = {key: scene[key] for key in ("label","query","kind","start","beat","camera","shot","visualAnchor","lighting","music_level","file","originalFile","focalPoint","enhancement","time_of_day","location","period","visualGroup","referenceGroup","expectedVisual","quality") if key in scene}
         entry.update(end=end, seconds=round(end-scene["start"],3))
         entries.append(entry)
     (OUT/"storyboard.json").write_text(json.dumps(entries,ensure_ascii=False,indent=2),encoding="utf-8")
