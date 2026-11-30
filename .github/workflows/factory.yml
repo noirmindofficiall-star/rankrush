@@ -60,6 +60,12 @@ on:
         type: choice
         default: auto
         options: [auto, gemini, kokoro]
+      caption_mode:
+        description: Legendas (auto segue a direcao do roteiro)
+        type: choice
+        required: false
+        default: auto
+        options: [auto, 'off', plain, animated, highlight, selective]
       package:
         description: Cole o JSON do roteiro e pacote editorial
         required: true
@@ -143,6 +149,7 @@ jobs:
           RR_VOICE: ${{ inputs.voice }}
           RR_BRAND: ${{ inputs.brand }}
           RR_PACKAGE: ${{ inputs.package }}
+          RR_CAPTION_MODE: ${{ inputs.caption_mode }}
           RR_TTS_PROVIDER: ${{ inputs.tts_provider }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python scripts/episode.py
