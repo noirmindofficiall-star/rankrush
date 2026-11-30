@@ -155,11 +155,12 @@ jobs:
           sys.path.insert(0, "scripts")
           from media import select_media
 
-          scene = {"query": "Mars surface", "label": "Surface of Mars", "format": "16:9", "provider": "nasa"}
+          scene = {"query": "Mars surface", "label": "Surface of Mars", "format": "16:9", "provider": "nasa", "media_kind": "image"}
           directory = Path("public/media")
           directory.mkdir(parents=True, exist_ok=True)
           result = select_media(scene, directory / "relevance", set())
-          assert result["provider"] == "NASA Image and Video Library"
+          assert result["provider"] == "NASA Image and Video Library" and result["kind"] == "image"
+          assert result["quality"]["brightness"] >= 8 and result["quality"]["sharpness"] >= 0.3
           print("NASA selected asset:", result["title"], result["source"])
           subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(Path("public") / result["file"]),
                           "-frames:v", "1", "-vf", "scale=960:540:force_original_aspect_ratio=decrease",
