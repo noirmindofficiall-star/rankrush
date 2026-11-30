@@ -26,6 +26,18 @@ def normalize_audio(path):
     Path("out/mix-report.json").write_text(json.dumps(final_stats, indent=2), encoding="utf-8")
     print("Audio mastering:", final_stats["output_i"], "LUFS; peak", final_stats["output_tp"], "dBTP")
 
+def wind_texture(rng, size, sr):
+    step = max(1, sr // 80)
+    points = np.arange(0, size + step, step)
+    gusts = np.interp(np.arange(size), points, rng.normal(0, .25, len(points)))
+    fine = np.convolve(rng.normal(0, .12, size), np.ones(24) / 24, mode="same")
+    return gusts + fine[:size]
+
+def insect_texture(t):
+    chirps = np.clip(np.sin(2*np.pi*2.7*t + .15*np.sin(2*np.pi*.19*t)), 0, 1)**9
+    distant = np.clip(np.sin(2*np.pi*1.8*t + 1.1), 0, 1)**12
+    return .65*np.sin(2*np.pi*3600*t)*chirps + .28*np.sin(2*np.pi*4200*t)*distant
+
 def documentary_bed(props, sr, length):
     """Original stereo ambience with scene-specific silence and whistle distance."""
     result = np.zeros((length, 2), dtype=np.float32)
@@ -43,15 +55,26 @@ def documentary_bed(props, sr, length):
         if cue.startswith("whistle"):
             distance = {"whistle_far": (.016, -.8), "whistle_near": (.035, .65), "whistle_inside": (.06, 0)}[cue]
             pulse = np.clip(np.sin(2*np.pi*.45*t), 0, 1)**3
-            signal = np.sin(2*np.pi*(810*t + 15*np.sin(2*np.pi*.45*t))) * pulse
+            phase = 2*np.pi*(810*t + 15*np.sin(2*np.pi*.45*t))
+            signal = (np.sin(phase) + .07*np.sin(phase*2)) * pulse
             gain, pan = distance
         elif cue == "wind":
-            signal = np.interp(np.arange(size), np.arange(0, size+sr//40, sr//40),
-                               rng.normal(0, .25, len(np.arange(0, size+sr//40, sr//40))))
+            signal = wind_texture(rng, size, sr)
             gain, pan = .027, -.2
         elif cue == "crickets":
-            signal = np.sin(2*np.pi*3600*t) * np.clip(np.sin(2*np.pi*3.1*t), 0, 1)**8
+            signal = insect_texture(t)
             gain, pan = .012, .3
+        elif cue in ("forest", "farm"):
+            signal = wind_texture(rng, size, sr) + (.35 if cue == "forest" else .18)*insect_texture(t)
+            gain, pan = .025, -.1
+        elif cue == "room":
+            signal = wind_texture(rng, size, sr)*.25 + .1*np.sin(2*np.pi*60*t)
+            gain, pan = .013, 0
+        elif cue == "wood":
+            onset = np.maximum(0, t - .2)
+            creak = np.sin(2*np.pi*(170*onset + 95*onset**2))*np.exp(-onset*3.5)*(t >= .2)
+            signal = .45*creak + .15*wind_texture(rng, size, sr)
+            gain, pan = .023, -.3
         else:
             signal = (np.sin(2*np.pi*46*t) + .35*np.sin(2*np.pi*49*t)) * (.7+.3*np.sin(2*np.pi*.12*t))
             gain, pan = .022, 0
@@ -177,6 +200,10 @@ def main():
     duck = 1 - 0.65 * np.interp(np.arange(length), np.arange(len(smooth)) * block, smooth)
     documentary = props.get("niche") == "terror_misterios"
     if documentary:
+        cues = [{"start": scene["start"], "end": scenes[i+1]["start"] if i+1<len(scenes) else length/sr,
+                 "cue": scene.get("sound", "drone"), "timeOfDay": scene.get("time_of_day", "unspecified")}
+                for i, scene in enumerate(scenes)]
+        Path("out/sound-cues.json").write_text(json.dumps(cues, indent=2), encoding="utf-8")
         mixed = spoken[:, None] + documentary_bed(props, sr, length) * duck[:, None] + scale(effects, 0.035)[:, None]
     else:
         mixed = spoken + scale(music, 0.16) * duck + scale(effects, 0.045)
