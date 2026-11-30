@@ -7,7 +7,7 @@ import media
 from tempfile import TemporaryDirectory
 from PIL import Image
 from skimage import data
-from semantic_visual import similarity, MIN_SIMILARITY
+from semantic_visual import similarity, MIN_SIMILARITY, review, MIN_DETAIL_SIMILARITY, accepted
 
 def main():
     assert media.visual_description({"expected_visual": "A farm at dusk", "time_of_day": "dawn"}) == "A farm at dawn"
@@ -26,6 +26,11 @@ def main():
         assert scores[0][0] > scores[1][0] and scores[1][1] > scores[0][1], scores
         assert scores[1][0] < MIN_SIMILARITY and scores[0][1] < MIN_SIMILARITY, scores
         print("Actual CLIP model matched both photos and rejected unrelated content.")
+        compound_score, detail_scores = review(cat, "image", "A close-up tabby cat and a Saturn V rocket launching into space")
+        print("Required element scores:", detail_scores)
+        assert len(detail_scores) == 2 and min(detail_scores.values()) < MIN_DETAIL_SIMILARITY, detail_scores
+        assert not accepted(compound_score, detail_scores)
+        print("A relevant main subject does not mask a missing required visual element.")
         original = Path.cwd()
         try:
             os.chdir(root)
