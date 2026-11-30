@@ -192,7 +192,7 @@ def validate(settings, episode):
                 item[key] = scene.get(key, False)
             item["overlay"] = text(scene["overlay"], "overlay", 140) if scene.get("overlay") else ""
             item["sound"] = scene.get("sound", "drone")
-            if item["sound"] not in ("drone", "wind", "crickets", "whistle_far", "whistle_near", "whistle_inside", "silence"):
+            if item["sound"] not in ("drone", "wind", "crickets", "whistle_far", "whistle_near", "whistle_inside", "silence", "forest", "farm", "room", "wood"):
                 raise ValueError("Unsupported sound cue")
             pause = scene.get("pause_after", 0)
             if type(pause) not in (int, float) or not 0 <= pause <= 10:
