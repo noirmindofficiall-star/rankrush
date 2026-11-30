@@ -12,7 +12,7 @@ MODEL="Qwen/Qwen2.5-1.5B-Instruct"
 SENTENCE_END=re.compile(r"[.!?…][\"')\]]?$")
 SHOTS={"wide","medium","close","detail"}
 TIMES={"day","dusk","night","dawn","unspecified"}
-SOUNDS={"drone","wind","crickets","whistle_far","whistle_near","whistle_inside","silence"}
+SOUNDS={"drone","wind","crickets","whistle_far","whistle_near","whistle_inside","silence","forest","farm","room","wood"}
 BEATS={"hook","explanation","reveal","humor","suspense","closing"}
 
 def chunks(text, word_times=None, limit=100, desired_words=21, section_ends=()):
@@ -70,7 +70,7 @@ def prompt_for(group, context, brief, theme, language, niche):
         "Each row MUST contain id (integer), label (short in requested language), query (English 3–10 concrete words), "
         "expected_visual (English description of visible elements), visual_group (short stable name), location (string or unspecified), "
         "period (string or unspecified), time_of_day (day/dusk/night/dawn/unspecified), shot (wide/medium/close/detail), "
-        "beat (hook/explanation/reveal/humor/suspense/closing), sound (drone/wind/crickets/whistle_far/whistle_near/whistle_inside/silence), "
+        "beat (hook/explanation/reveal/humor/suspense/closing), sound (drone/wind/crickets/forest/farm/room/wood/whistle_far/whistle_near/whistle_inside/silence), "
         "rank (integer or null, only for ranking). Keep distinct useful camera views. Respond in valid JSON.\n"
         'Example shape (replace values with scene-specific details): [{"id":1,"label":"Fazenda","query":"Brazilian farm wooden cattle corral","expected_visual":"Empty farmhouse and wooden cattle enclosure at dawn","visual_group":"rural_farm","location":"Brazil","period":"unspecified","time_of_day":"dawn","shot":"wide","beat":"hook","sound":"crickets","rank":null}]\n'
         f"Language: {language}; niche: {niche}; theme: {theme}\n"
@@ -139,8 +139,18 @@ def clean_row(row, part, niche):
         item["sound"]=sound
         item["caption"]="off"
         item["music_level"]="quiet" if sound=="silence" else "auto"
-        if time in ("night","dawn") and sound=="drone":
-            item["sound"]="crickets"
+        spoken = part["text"].casefold()
+        if sound in ("drone", "wind", "crickets"):
+            if re.search(r"\b(assovio|assobio|assoviava|whistle|silbido)\b", spoken):
+                item["sound"] = "whistle_inside" if "dentro" in spoken or "inside" in spoken else "whistle_far"
+            elif re.search(r"\b(mato|matagal|floresta|forest|woods|selva)\b", spoken):
+                item["sound"] = "forest"
+            elif re.search(r"\b(fazenda|curral|farm|corral|hacienda)\b", spoken):
+                item["sound"] = "farm"
+            elif re.search(r"\b(porta|porteira|door|gate|puerta)\b", spoken):
+                item["sound"] = "wood"
+            elif time in ("night","dawn") and sound=="drone":
+                item["sound"]="crickets"
     if niche=="rankings":
         item["rank"]=row.get("rank")
     return item
