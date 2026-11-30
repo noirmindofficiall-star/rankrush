@@ -49,6 +49,28 @@ def main():
             assert selected["source"] == str(astronaut), selected
             assert selected["quality"]["semanticSimilarity"] >= MIN_SIMILARITY
             print("Actual selection rejected the misleading cat candidate and chose the astronaut.")
+            planned = {**scene, "query": "no matching stock visual",
+                       "generation_prompt": "Photo of an astronaut in a space suit"}
+            def fixture_generate(config, stem):
+                assert config["ai_model"] == "sd15_lcm"
+                assert "astronaut" in config["ai_prompt"]
+                target = stem.with_suffix(".jpg")
+                shutil.copyfile(astronaut, target)
+                return {"kind": "image", "file": str(target.relative_to("public")),
+                        "aiGenerated": True, "quality": {}}
+            budget = [1]
+            with patch.object(media, "commons_media", side_effect=lambda s: iter(())), \
+                 patch.object(media, "openverse_media", side_effect=lambda s: iter(())), \
+                 patch.object(media, "try_generate", side_effect=fixture_generate) as generator, \
+                 patch.dict(os.environ, {"PEXELS_API_KEY": "", "PIXABAY_API_KEY": ""}):
+                replacement = media.select_media(planned, directory / "replacement", set(),
+                                                 generation_budget=budget)
+                assert replacement["aiGenerated"] and replacement["quality"]["semanticSimilarity"] >= MIN_SIMILARITY
+                assert budget == [0]
+                missing = media.select_media(planned, directory / "exhausted", set(),
+                                             generation_budget=budget)
+                assert missing["kind"] == "fallback" and generator.call_count == 1
+            print("Replacement routing passed with real CLIP validation and a simulated generator.")
         finally:
             os.chdir(original)
 
