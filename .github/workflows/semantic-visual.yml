@@ -1,0 +1,27 @@
+name: RankRush - Testar relevancia visual
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/semantic_visual.py'
+      - 'scripts/test_semantic_visual.py'
+      - 'scripts/media.py'
+      - '.github/workflows/semantic-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  semantic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install CPU model
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install 'transformers>=4.48,<5' 'numpy<2' pillow scikit-image
+      - name: Test actual CLIP matching and rejection
+        run: python scripts/test_semantic_visual.py
