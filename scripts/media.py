@@ -131,7 +131,7 @@ def nasa_media(scene):
             center = metadata.get("center", "")
             if not re.fullmatch(r"[A-Za-z0-9 _.-]{1,300}", nasa_id) or not center:
                 continue
-            searchable = " ".join([metadata.get("title", ""), *metadata.get("keywords", [])])
+            searchable = " ".join([str(metadata.get("title") or ""), *(str(item) for item in (metadata.get("keywords") or []))])
             asset_terms = set(re.findall(r"[A-Za-z0-9]{3,}", searchable.casefold()))
             if len(query_terms) > 1 and len(query_terms & asset_terms) < 2:
                 continue
