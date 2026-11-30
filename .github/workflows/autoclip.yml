@@ -15,6 +15,23 @@ on:
         description: Alternativa - arquivo proprio em inputs/ do repositorio
         type: string
         required: false
+      source_url:
+        description: Link publico Drive, arquivo direto ou pagina social como fonte
+        required: false
+        type: string
+      download_url:
+        description: Link de download autorizado (obrigatorio para pagina social)
+        required: false
+        type: string
+      rights:
+        description: Direitos para editar e reutilizar o video externo
+        type: choice
+        default: unconfirmed
+        options: [unconfirmed, own, permission, cc_by, cc_by_sa, cc0, public_domain]
+      credit:
+        description: Autor, licenca ou permissao (somente informacao publica)
+        type: string
+        required: false
       language:
         description: Idioma da narracao
         type: choice
@@ -59,23 +76,33 @@ jobs:
         env:
           SOURCE_RUN: ${{ inputs.source_run }}
           SOURCE_FILE: ${{ inputs.source_file }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          DOWNLOAD_URL: ${{ inputs.download_url }}
+          RIGHTS: ${{ inputs.rights }}
+          CREDIT: ${{ inputs.credit }}
         run: |
           python - <<'PY'
-          import os,re
+          import os,re,sys
+          sys.path.insert(0,"scripts")
+          from import_video import resolve_source
           from pathlib import Path
           run=os.environ.get("SOURCE_RUN","").strip()
           file=os.environ.get("SOURCE_FILE","").strip()
-          if bool(run)==bool(file):
-              raise ValueError("Choose one source: previous run OR an inputs/ file.")
+          url=os.environ.get("SOURCE_URL","").strip()
+          if sum(bool(x) for x in (run,file,url))!=1:
+              raise ValueError("Choose one source: previous run, inputs/ file, or public download link.")
           if run:
               match=re.fullmatch(r"(?:https://github\.com/noirmindofficiall-star/rankrush/actions/runs/)?(\d+)/?",run)
               if not match:
                   raise ValueError("Invalid RankRush run identifier")
               value=match.group(1)
-          else:
+          elif file:
               path=Path(file)
               if not path.resolve().is_relative_to(Path("inputs").resolve()) or not path.is_file() or path.suffix.lower() not in (".mp4",".mov",".mkv",".webm"):
                   raise ValueError("Source must be an existing video in inputs/")
+              value=""
+          else:
+              resolve_source(url,os.environ.get("DOWNLOAD_URL","").strip(),os.environ["RIGHTS"],os.environ.get("CREDIT",""))
               value=""
           with open(os.environ["GITHUB_OUTPUT"],"a") as output:
               output.write("run_id="+value+"\n")
@@ -93,9 +120,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
           python -m pip install faster-whisper==1.1.1 'numpy<2' opencv-python-headless==4.11.0.86 pillow
+      - name: Import authorized public video
+        if: inputs.source_url != ''
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+          DOWNLOAD_URL: ${{ inputs.download_url }}
+          RIGHTS: ${{ inputs.rights }}
+          CREDIT: ${{ inputs.credit }}
+        run: python scripts/import_video.py --source "$SOURCE_URL" --download-url "$DOWNLOAD_URL" --rights "$RIGHTS" --credit "$CREDIT"
       - name: Create selected clips
         env:
           SOURCE_RUN: ${{ steps.source.outputs.run_id }}
+          SOURCE_URL: ${{ inputs.source_url }}
           SOURCE_FILE: ${{ inputs.source_file }}
           LANGUAGE: ${{ inputs.language }}
           COUNT: ${{ inputs.count }}
@@ -104,7 +140,7 @@ jobs:
           FORMAT: ${{ inputs.format }}
           CAPTIONS: ${{ inputs.captions }}
         run: |
-          if [ -n "$SOURCE_RUN" ]; then
+          if [ -n "$SOURCE_RUN" ] || [ -n "$SOURCE_URL" ]; then
             SOURCE_FILE=source-artifact/video.mp4
             test -f "$SOURCE_FILE" || { echo "Choose an artifact containing the final video.mp4"; exit 1; }
             REPORT=source-artifact/narration-report.json
@@ -114,6 +150,7 @@ jobs:
             CREDITS=unused-credits.txt
           fi
           python scripts/autoclip.py --source "$SOURCE_FILE" --report "$REPORT" --credits "$CREDITS" --language "$LANGUAGE" --count "$COUNT" --minimum "$MINIMUM" --maximum "$MAXIMUM" --format "$FORMAT" --captions "$CAPTIONS"
+          if [ -f source-artifact/source-provenance.json ]; then cp source-artifact/source-provenance.json out/clips/; fi
       - uses: actions/upload-artifact@v6
         with:
           name: rankrush-autoclip
