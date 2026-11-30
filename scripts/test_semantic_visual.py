@@ -1,5 +1,9 @@
 """Check real model scores for clearly matching and unrelated photographs."""
 from pathlib import Path
+import os
+import shutil
+from unittest.mock import patch
+import media
 from tempfile import TemporaryDirectory
 from PIL import Image
 from skimage import data
@@ -20,6 +24,33 @@ def main():
         assert scores[0][0] > scores[1][0] and scores[1][1] > scores[0][1], scores
         assert scores[1][0] < MIN_SIMILARITY and scores[0][1] < MIN_SIMILARITY, scores
         print("Actual CLIP model matched both photos and rejected unrelated content.")
+        original = Path.cwd()
+        try:
+            os.chdir(root)
+            directory = Path("public/media")
+            directory.mkdir(parents=True)
+            candidates = [
+                {"kind": "image", "title": descriptions[0], "source": str(path),
+                 "url": str(path), "author": "test fixture", "license": "test fixture",
+                 "licenseUrl": "", "provider": "test"}
+                for path in (cat, astronaut)
+            ]
+            def fixture_download(candidate, stem):
+                target = stem.with_suffix(".jpg")
+                shutil.copyfile(candidate["url"], target)
+                return target
+            scene = {"label": "Astronaut", "format": "16:9", "query": descriptions[0],
+                     "expected_visual": descriptions[0]}
+            with patch.object(media, "commons_media", return_value=iter(candidates)), \
+                 patch.object(media, "openverse_media", return_value=iter(())), \
+                 patch.object(media, "download", side_effect=fixture_download), \
+                 patch.dict(os.environ, {"PEXELS_API_KEY": "", "PIXABAY_API_KEY": ""}):
+                selected = media.select_media(scene, directory / "scene", set())
+            assert selected["source"] == str(astronaut), selected
+            assert selected["quality"]["semanticSimilarity"] >= MIN_SIMILARITY
+            print("Actual selection rejected the misleading cat candidate and chose the astronaut.")
+        finally:
+            os.chdir(original)
 
 if __name__ == "__main__":
     main()
