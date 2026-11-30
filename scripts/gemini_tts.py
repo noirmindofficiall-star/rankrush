@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -35,13 +36,22 @@ def synthesize(text, language, gender, country, output, niche="rankings"):
     request = Request(URL, data=json.dumps(payload).encode("utf-8"),
                       headers={"Content-Type": "application/json", "x-goog-api-key": key},
                       method="POST")
-    try:
-        with urlopen(request, timeout=300) as response:
-            result = json.load(response)
-    except HTTPError as error:
-        raise RuntimeError(f"Gemini TTS failed (HTTP {error.code}). Check key, model access and free quota.") from None
-    except URLError:
-        raise RuntimeError("Could not connect to Gemini TTS.") from None
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=300) as response:
+                result = json.load(response)
+            break
+        except HTTPError as error:
+            if error.code == 429 and attempt < 2:
+                retry_after = error.headers.get("Retry-After", "")
+                delay = max(30 * (attempt + 1), int(retry_after) if retry_after.isdigit() else 0)
+                if delay <= 90:
+                    print(f"Gemini TTS rate limited. Retrying in {delay} seconds.")
+                    time.sleep(delay)
+                    continue
+            raise RuntimeError(f"Gemini TTS failed (HTTP {error.code}). Check key, model access and free quota.") from None
+        except URLError:
+            raise RuntimeError("Could not connect to Gemini TTS.") from None
     blocks = [item for step in result.get("steps", []) if step.get("type") == "model_output"
               for item in step.get("content", []) if item.get("type") == "audio"]
     if not blocks or not blocks[-1].get("data"):
