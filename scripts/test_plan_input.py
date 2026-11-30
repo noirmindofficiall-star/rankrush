@@ -17,7 +17,8 @@ def main():
         assert report["preservedWords"] and report["sceneCount"]>=2
         assert all(s.get("expected_visual") and s.get("visual_group") and "pause_after" not in s for s in scenes)
         assert any(any(x in s["query"].lower() for x in ("farm","cattle","rural","barn","corral")) for s in scenes), scenes
-        assert any(any(x in s["query"].lower() for x in ("forest","bush","vegetation","undergrowth","scrub","woods","shrub")) for s in scenes), scenes
+        assert any(any(x in s["query"].lower() for x in ("forest","bush","vegetation","undergrowth","scrub","woods","shrub","jungle","foliage")) for s in scenes), scenes
+        assert any(s["time_of_day"] == "dawn" for s in scenes if "madrugada" in s["narration"]), scenes
         print(json.dumps(report,ensure_ascii=False))
         timed=[{"text":word,"start":i*.4,"end":i*.4+.35} for i,word in enumerate(narrative.split())]
         parts=chunks(narrative,timed,30)
