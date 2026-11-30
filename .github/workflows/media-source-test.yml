@@ -5,7 +5,7 @@ on:
       source:
         description: Fonte de midia a testar
         type: choice
-        options: [all, pixabay, nasa]
+        options: [all, pixabay, nasa, nasa_relevance]
         default: all
 permissions:
   contents: read
@@ -72,7 +72,7 @@ jobs:
               raise SystemExit(1)
           PY
       - name: Verify Pixabay selection and media download
-        if: inputs.source != 'nasa'
+        if: inputs.source == 'all' || inputs.source == 'pixabay'
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
@@ -105,7 +105,7 @@ jobs:
           print("Pixabay factory selection and credit: OK")
           PY
       - name: Verify NASA selection and media download
-        if: inputs.source != 'pixabay'
+        if: inputs.source == 'all' || inputs.source == 'nasa'
         run: |
           python - <<'PY'
           import sys
@@ -145,3 +145,30 @@ jobs:
           assert result["provider"] == "NASA Image and Video Library" and result["licenseUrl"] and result["source"]
           print("NASA factory selection and provenance: OK")
           PY
+      - name: Verify descriptive NASA query
+        if: inputs.source == 'nasa_relevance'
+        run: |
+          python - <<'PY'
+          import sys
+          import subprocess
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from media import select_media
+
+          scene = {"query": "Mars surface", "label": "Surface of Mars", "format": "16:9", "provider": "nasa"}
+          directory = Path("public/media")
+          directory.mkdir(parents=True, exist_ok=True)
+          result = select_media(scene, directory / "relevance", set())
+          assert result["provider"] == "NASA Image and Video Library"
+          print("NASA selected asset:", result["title"], result["source"])
+          subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(Path("public") / result["file"]),
+                          "-frames:v", "1", "-vf", "scale=960:540:force_original_aspect_ratio=decrease",
+                          "nasa-review.jpg"], check=True)
+          PY
+      - uses: actions/upload-artifact@v6
+        if: inputs.source == 'nasa_relevance'
+        with:
+          name: nasa-relevance-review
+          path: nasa-review.jpg
+          if-no-files-found: error
+          retention-days: 7
