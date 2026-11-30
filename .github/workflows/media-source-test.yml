@@ -9,9 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: .rankrush-cache/pixabay
+          key: pixabay-api-${{ github.run_id }}
+          restore-keys: pixabay-api-
+      - name: Install media dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy
       - name: Check source access
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
@@ -52,4 +63,36 @@ jobs:
                   failed = True
           if failed:
               raise SystemExit(1)
+          PY
+      - name: Verify Pixabay selection and media download
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from media import pixabay_media, select_media, download, assess_visual
+
+          scene = {"query": "mountain", "label": "Mountain", "format": "16:9", "provider": "pixabay"}
+          candidates = list(pixabay_media(scene, os.environ["PIXABAY_API_KEY"]))
+          assert {"image", "video"} <= {item["kind"] for item in candidates}
+          directory = Path("public/media")
+          directory.mkdir(parents=True, exist_ok=True)
+          for kind in ("image", "video"):
+              for candidate in (item for item in candidates if item["kind"] == kind):
+                  try:
+                      target = download(candidate, directory / ("test-" + kind))
+                      quality = assess_visual(target, "16:9")
+                      assert target.stat().st_size > 0
+                      print(f"Pixabay {kind} downloaded: {quality['width']}x{quality['height']}")
+                      break
+                  except Exception as error:
+                      print(f"Candidate unavailable: {type(error).__name__}")
+              else:
+                  raise RuntimeError(f"No downloadable {kind} candidate")
+          result = select_media(scene, directory / "selected", set())
+          assert result["provider"] == "Pixabay" and result["licenseUrl"] and result["source"]
+          print("Pixabay factory selection and credit: OK")
           PY
