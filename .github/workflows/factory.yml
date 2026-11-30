@@ -137,6 +137,13 @@ jobs:
         env:
           RR_CASE: ${{ matrix.case }}
         run: python scripts/episode.py --file "episodes/factory-$RR_CASE.json"
+      - name: Cache Pixabay search responses
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: .rankrush-cache/pixabay
+          key: pixabay-api-${{ github.run_id }}
+          restore-keys: pixabay-api-
       - name: Prepare custom episode
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -152,6 +159,7 @@ jobs:
           RR_CAPTION_MODE: ${{ inputs.caption_mode }}
           RR_TTS_PROVIDER: ${{ inputs.tts_provider }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.PIXABAY_API_KEY || '' }}
         run: python scripts/episode.py
       - name: Check TypeScript and render
         run: |
