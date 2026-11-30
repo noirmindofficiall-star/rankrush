@@ -5,7 +5,7 @@ on:
       test_set:
         type: choice
         description: Teste de vozes ou idiomas pendentes
-        options: [audition, languages]
+        options: [audition, languages, spanish_female]
         default: audition
 permissions:
   contents: read
@@ -51,14 +51,16 @@ jobs:
                        ("Kore", "en", "female", "United States", "The world is full of incredible stories. Today, let us discover something new."),
                        ("Kore", "es", "female", "Mexico", "El mundo está lleno de historias increíbles. Hoy vamos a descubrir algo nuevo."),
                        ("Puck", "es", "male", "Mexico", "El mundo está lleno de historias increíbles. Hoy vamos a descubrir algo nuevo.")]
+          elif os.environ.get("RR_TEST_SET") == "spanish_female":
+              cases = [("Kore", "es", "female", "Mexico", "El mundo está lleno de historias increíbles. Hoy vamos a descubrir algo nuevo.")]
           else:
               cases = [(voice, "pt", "male", "Brazil", text) for voice in ("Algieba", "Charon", "Achird")]
           for voice, language, gender, country, transcript in cases:
               gemini_tts.VOICES[gender] = voice
-              name = voice if os.environ.get("RR_TEST_SET") != "languages" else f"{voice}-{language}-{gender}"
+              name = voice if os.environ.get("RR_TEST_SET") == "audition" else f"{voice}-{language}-{gender}"
               path = out / f"{name}.wav"
               try:
-                  gemini_tts.synthesize(transcript, language, gender, country, path, "terror_misterios" if os.environ.get("RR_TEST_SET") != "languages" else "curiosidades")
+                  gemini_tts.synthesize(transcript, language, gender, country, path, "terror_misterios" if os.environ.get("RR_TEST_SET") == "audition" else "curiosidades")
                   with wave.open(str(path), "rb") as audio:
                       assert audio.getnframes() > 0
                       print(f"{name}: {audio.getnframes() / audio.getframerate():.2f} seconds")
