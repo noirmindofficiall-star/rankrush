@@ -1,0 +1,25 @@
+name: RankRush - Testar AutoClip
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/autoclip.py'
+      - 'scripts/test_autoclip.py'
+      - 'scripts/episode.py'
+      - '.github/workflows/autoclip*.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install 'numpy<2' opencv-python-headless==4.11.0.86 pillow
+      - run: python scripts/test_autoclip.py
