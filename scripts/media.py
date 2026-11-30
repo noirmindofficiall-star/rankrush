@@ -123,7 +123,8 @@ def nasa_media(scene):
     # NASA's Image and Video Library is public; individual source rights still need review.
     base = "https://images-api.nasa.gov"
     query_terms = set(re.findall(r"[A-Za-z0-9]{3,}", scene["query"].casefold()))
-    for kind in ("video", "image"):
+    kinds = (scene["media_kind"],) if scene.get("media_kind") in ("image", "video") else ("video", "image")
+    for kind in kinds:
         data = get_json(base + "/search", {"q": scene["query"], "media_type": kind, "page_size": 5})
         for item in data.get("collection", {}).get("items", []):
             metadata = (item.get("data") or [{}])[0]
@@ -309,12 +310,17 @@ def select_media(scene, stem, used, fingerprints=None):
             for candidate in source():
                 if candidate["source"] in used:
                     continue
+                if scene.get("media_kind") in ("image", "video") and candidate["kind"] != scene["media_kind"]:
+                    continue
                 attempts += 1
                 if attempts > 3:
                     break
                 try:
                     target = download(candidate, stem.with_name(stem.name + f"-{attempts}"))
                     quality = assess_visual(target, scene.get("format"), scene.get("documentary", False))
+                    if quality["brightness"] < 8 or quality["sharpness"] < 0.3:
+                        target.unlink(missing_ok=True)
+                        continue
                     fingerprint = quality["fingerprint"]
                     if any(sum(a != b for a,b in zip(fingerprint, old)) <= 3 for old in fingerprints):
                         target.unlink(missing_ok=True)
