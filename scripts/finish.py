@@ -74,6 +74,8 @@ def review(props, episode):
                 semantic_checked += 1
                 if quality["semanticSimilarity"] < .20:
                     critical.append(f"Scene {i+1}: visual relevance score below threshold")
+                if any(score < .17 for score in quality.get("semanticDetails", {}).values()):
+                    critical.append(f"Scene {i+1}: required visual detail below threshold")
             elif scene.get("provider") != "Custom visual":
                 warnings.append(f"Scene {i+1}: visual relevance requires review")
         if quality and (quality["cropRetention"] < .4 or min(quality["width"],quality["height"]) < 480 or quality["sharpness"] < 2):
