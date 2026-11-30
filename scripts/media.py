@@ -343,14 +343,15 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
                         continue
                     score = quality["score"] + relevance(candidate, scene["query"])
                     if expected:
-                        from semantic_visual import similarity, MIN_SIMILARITY
-                        visual_score = similarity(target, candidate["kind"], expected)
+                        from semantic_visual import review, accepted
+                        visual_score, detail_scores = review(target, candidate["kind"], expected)
                         quality["semanticSimilarity"] = round(visual_score, 4)
-                        if visual_score < MIN_SIMILARITY:
+                        quality["semanticDetails"] = {key: round(value, 4) for key, value in detail_scores.items()}
+                        if not accepted(visual_score, detail_scores):
                             rejected_semantic += 1
                             target.unlink(missing_ok=True)
                             continue
-                        score += 180 * visual_score
+                        score += 180 * visual_score + 80 * min(detail_scores.values(), default=visual_score)
                     explicit = scene.get("commons_file")
                     if explicit and candidate["title"].removeprefix("File:").replace("_", " ").casefold() == explicit.replace("_", " ").casefold():
                         score += 1000
@@ -371,12 +372,17 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
             return {**candidate, "file": str(target.relative_to("public")), "quality": quality,
                 "changes": "Cropped, resized or excerpted; subtle color and sharpness correction; integrated into narrated video."}
     if expected and retry:
-        alternative = expected.rstrip(".")[:100]
-        if alternative.casefold() != scene["query"].casefold():
+        stopwords = {"a","an","the","and","of","with","at","in","on","near","surrounding"}
+        compact = " ".join(word for word in re.findall(r"\w+", expected) if word.lower() not in stopwords)
+        compact = " ".join(compact.split()[:5])
+        alternatives = list(dict.fromkeys((compact, expected.rstrip(".")[:100])))
+        for alternative in alternatives:
+            if not alternative or alternative.casefold() == scene["query"].casefold():
+                continue
             alternate_scene = {**scene, "query": alternative}
             alternate_scene.pop("ai_prompt", None)
             alternate_scene.pop("generation_prompt", None)
-            alternate = select_media(alternate_scene, stem.with_name(stem.name + "-alt"),
+            alternate = select_media(alternate_scene, stem.with_name(stem.name + "-alt-" + str(alternatives.index(alternative))),
                                      used, fingerprints, retry=False)
             if alternate["kind"] != "fallback":
                 alternate["replacementQuery"] = alternative
@@ -395,7 +401,9 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
             prompt = re.sub(r"\b(?:daylight|daytime|dusk|sunset|nighttime|night|dawn|sunrise)\b",
                             scene["time_of_day"], prompt, flags=re.IGNORECASE)
             prompt += ", lighting and time of day: " + scene["time_of_day"]
-        generation_scene = {**scene, "ai_model": "sd15_lcm", "ai_prompt": prompt,
+        context = ", ".join(scene[key] for key in ("location", "period", "shot") if scene.get(key) not in (None, "unspecified", "auto"))
+        prompt = "Realistic documentary photograph. Clearly visible " + expected + ". " + context + ". " + prompt
+        generation_scene = {**scene, "ai_model": "sd15_lcm", "ai_prompt": prompt, "detailed_generation": True,
                             "ai_seed": int(hashlib.sha256(prompt.encode()).hexdigest()[:8], 16)}
         group = scene.get("visual_group")
         reference = reference_groups.get(group) if reference_groups and group else None
@@ -407,11 +415,12 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
             })
         generated = try_generate(generation_scene, stem)
         if generated:
-            from semantic_visual import similarity, MIN_SIMILARITY
+            from semantic_visual import review, accepted
             target = Path("public") / generated["file"]
-            score = similarity(target, "image", expected)
+            score, detail_scores = review(target, "image", expected)
             generated["quality"]["semanticSimilarity"] = round(score, 4)
-            if score >= MIN_SIMILARITY:
+            generated["quality"]["semanticDetails"] = {key: round(value, 4) for key, value in detail_scores.items()}
+            if accepted(score, detail_scores):
                 generated["replacementReason"] = "No licensed candidate passed visual validation"
                 if reference:
                     generated["referenceGroup"] = group
