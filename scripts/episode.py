@@ -208,6 +208,13 @@ def validate(settings, episode):
             item["rank"] = rank
             if rank is not None:
                 ranks.append(rank)
+        for key, maximum_length in (("expected_visual",350),("visual_group",80),("location",100),("period",80),("generation_prompt",950)):
+            if key in scene:
+                item[key] = text(scene[key],key,maximum_length)
+        if "time_of_day" in scene:
+            if scene["time_of_day"] not in ("day","dusk","night","dawn","unspecified"):
+                raise ValueError("Invalid visual time of day")
+            item["time_of_day"] = scene["time_of_day"]
         if "media_kind" in scene:
             if scene["media_kind"] not in ("image", "video", "any"):
                 raise ValueError("Invalid media kind")
