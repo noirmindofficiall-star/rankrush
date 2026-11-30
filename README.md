@@ -156,3 +156,15 @@ desses arquivos. O renderizador aceita um plano JSON e --intake para preservar
 a voz e os tempos do áudio original; --natural-duration preserva o ritmo da TTS.
 Marcadores de pausa de pacotes antigos são aceitos, mas deixam de inserir silêncio
 artificial. A direção sonora deverá criar tensão através de ambiência contextual.
+
+## Planejamento cronológico (etapa 2)
+
+No workflow de importação, plan=true gera planned-episode.json e scene-plan.json
+usando Qwen2.5-1.5B-Instruct em CPU, sem API paga. O usuário informa nicho, formato,
+idioma, tema e legendas. O modelo interpreta cada trecho com o contexto do roteiro
+inteiro e do documento de direção visual, em uma sequência que preserva cada
+palavra da fonte. O plano registra consulta de mídia, descrição explícita do
+visual desejado, localização, período, horário, grupo de cenário e enquadramento.
+Se a fonte for áudio, os tempos vêm da transcrição original. No PDF, os tempos
+definitivos são obtidos após a narração. A seleção e a substituição semântica de
+mídia serão acrescentadas nas etapas seguintes. O plano não é um MP4.
