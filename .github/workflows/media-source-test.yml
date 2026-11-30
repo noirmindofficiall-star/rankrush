@@ -111,7 +111,18 @@ jobs:
           import sys
           from pathlib import Path
           sys.path.insert(0, "scripts")
-          from media import nasa_media, select_media, download, assess_visual
+          from media import nasa_media, select_media, download, assess_visual, get_json
+          from urllib.parse import quote
+
+          for kind in ("image", "video"):
+              response = get_json("https://images-api.nasa.gov/search", {"q": "Mars", "media_type": kind, "page_size": 5})
+              for entry in response.get("collection", {}).get("items", [])[:3]:
+                  meta = (entry.get("data") or [{}])[0]
+                  identifier = meta.get("nasa_id", "")
+                  print("NASA metadata:", kind, identifier, meta.get("center"), meta.get("secondary_creator"), "keys", sorted(meta), "links", entry.get("links"))
+                  if identifier:
+                      manifest = get_json("https://images-api.nasa.gov/asset/" + quote(identifier), {})
+                      print("NASA manifest sample:", str(manifest)[:1200])
 
           scene = {"query": "Mars", "label": "Mars", "format": "16:9", "provider": "nasa"}
           candidates = list(nasa_media(scene))
