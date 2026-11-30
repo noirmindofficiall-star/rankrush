@@ -15,7 +15,7 @@ from gemini_tts import synthesize, MODEL
 from faster_whisper import WhisperModel
 
 DEMOS = {
-    "en": ("a", "am_michael", "Three aquatic animals with unbelievable superpowers. Number three, the octopus can change its color to blend in. Number two, the electric eel produces powerful electric shocks. And number one, the mantis shrimp strikes incredibly fast. Which of these surprised you most?"),
+    "en": ("a", "am_puck", "Three aquatic animals with unbelievable superpowers. Number three, the octopus can change its color to blend in. Number two, the electric eel produces powerful electric shocks. And number one, the mantis shrimp strikes incredibly fast. Which of these surprised you most?"),
     "pt": ("p", "pm_santa", "Três animais aquáticos com superpoderes incríveis. Em terceiro lugar, o polvo muda de cor para se camuflar. Em segundo lugar, o poraquê produz descargas elétricas potentes. E em primeiro lugar, o camarão mantis golpeia com uma velocidade impressionante. Qual deles mais surpreendeu você?"),
     "es": ("e", "em_alex", "Tres animales acuáticos con superpoderes increíbles. En tercer lugar, el pulpo cambia de color para camuflarse. En segundo lugar, la anguila eléctrica produce descargas muy potentes. Y en primer lugar, el camarón mantis golpea a una velocidad impresionante. ¿Cuál te sorprendió más?"),
 }

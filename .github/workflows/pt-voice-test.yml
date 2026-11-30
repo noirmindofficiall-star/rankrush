@@ -1,0 +1,65 @@
+name: RankRush - Novas vozes PT-BR
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/pt-voice-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  piper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install piper-tts
+      - name: Generate alternative Portuguese voices
+        run: |
+          mkdir -p out
+          for voice in pt_BR-faber-medium pt_BR-edresson-low; do
+            python -m piper.download_voices "$voice"
+            python -m piper -m "$voice" -f "out/$voice.wav" -- 'Olha só isso! Esses três lugares parecem ter saído de um filme, mas existem de verdade. E pode acreditar, o primeiro vai te surpreender!'
+            ffmpeg -v error -i "out/$voice.wav" -af loudnorm=I=-16:TP=-1.5:LRA=9 -b:a 128k "out/$voice.mp3"
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: piper-ptbr
+          path: out/*.mp3
+          retention-days: 7
+  chatterbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install chatterbox-tts
+      - name: Generate expressive Portuguese sample with built-in voice
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import torch
+          import torchaudio
+          from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+          torch.set_num_threads(4)
+          model = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+          text = "Olha só isso! Esses três lugares parecem ter saído de um filme, mas existem de verdade. E pode acreditar, o primeiro vai te surpreender!"
+          wav = model.generate(text, language_id="pt")
+          torchaudio.save("out/chatterbox-ptbr.wav", wav.cpu(), model.sr)
+          PY
+          ffmpeg -v error -i out/chatterbox-ptbr.wav -af loudnorm=I=-16:TP=-1.5:LRA=9 -b:a 128k out/chatterbox-ptbr.mp3
+      - uses: actions/upload-artifact@v6
+        with:
+          name: chatterbox-ptbr
+          path: out/*.mp3
+          retention-days: 7
