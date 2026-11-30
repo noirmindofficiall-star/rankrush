@@ -138,3 +138,21 @@ Nas cenas do pacote editorial, `"provider": "pixabay"` ou
 link de procedência antes de publicar. Os créditos seguem nos relatórios
 da edição. Pexels requer uma chave própria, e Unsplash ainda não foi
 integrado.
+
+## Importação de áudio e roteiro (etapa de entrada)
+
+Em Actions → RankRush - Importar audio ou roteiro, informe um arquivo público
+baixável do Drive ou caminho de arquivo em inputs/, o tipo script (PDF/TXT) ou
+audio (MP3/WAV/M4A/AAC/OGG/FLAC/Opus) e idioma. O campo brief aceita um segundo
+PDF/TXT com direção visual. O repositório é público; use somente conteúdo que
+possa ficar público. PDFs digitalizados passam por OCR local quando necessário.
+
+O artefato rankrush-intake contém source-text.txt, visual-direction.txt,
+sections.json, intake-report.json e, se houver áudio, narration.wav e
+narration-report.json com os tempos das palavras. O texto original do PDF também
+é salvo para conferência. Roteiros com blocos temporizados separam a narração das
+alternativas e notas editoriais. A próxima etapa gera o plano de cenas a partir
+desses arquivos. O renderizador aceita um plano JSON e --intake para preservar
+a voz e os tempos do áudio original; --natural-duration preserva o ritmo da TTS.
+Marcadores de pausa de pacotes antigos são aceitos, mas deixam de inserir silêncio
+artificial. A direção sonora deverá criar tensão através de ambiência contextual.

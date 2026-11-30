@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+import math
+import shutil
 
 NICHES = {"rankings", "curiosidades", "geografia", "historia", "psicologia", "noticias",
           "motivacao", "terror_misterios", "tecnologia", "historias_biblicas", "viagens", "luxo", "ciencia", "futebol"}
@@ -195,7 +197,8 @@ def validate(settings, episode):
             pause = scene.get("pause_after", 0)
             if type(pause) not in (int, float) or not 0 <= pause <= 10:
                 raise ValueError("pause_after must be 0–10 seconds")
-            item["pauseAfter"] = pause
+            # Historical packages may contain pause markers; do not insert dead air.
+            item["pauseAfter"] = 0
         if niche == "rankings":
             rank = scene.get("rank")
             if rank is not None and (type(rank) is not int or not 1 <= rank <= 20):
@@ -233,9 +236,12 @@ def validate(settings, episode):
             "headline": headline, "title": title, "description": description, "keywords": keywords,
             "tags": tags, "hashtags": hashtags, "sources": sources, "script": script, "scenes": media}
 
-def load_config(path):
+def load_config(path, intake=None):
     if path:
         data = json.loads(path.read_text(encoding="utf-8"))
+        if intake and (intake/"narration-report.json").is_file():
+            report=json.loads((intake/"narration-report.json").read_text(encoding="utf-8"))
+            data["settings"]["duration"]=round(float(report["durationSeconds"])+.5)
         return validate(data["settings"], data["episode"])
     settings = {key: os.environ["RR_" + key.upper()] for key in
         ("niche", "language", "format", "voice", "duration", "theme", "country", "brand")}
@@ -249,8 +255,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--file", type=Path, help="Local test episode package")
     parser.add_argument("--validate-only", action="store_true")
+    parser.add_argument("--intake", type=Path, help="Prepared input folder with original narration and timestamps")
+    parser.add_argument("--natural-duration", action="store_true", help="Keep the natural TTS duration")
     args = parser.parse_args()
-    data = load_config(args.file)
+    if args.intake and not args.file:
+        parser.error("--intake requires a planned episode JSON file")
+    data = load_config(args.file,args.intake)
     if args.validate_only:
         print("Episode package validated")
         return
@@ -258,9 +268,32 @@ def main():
     out.mkdir(exist_ok=True)
     (out / "script.txt").write_text(data["script"], encoding="utf-8")
     (out / "scenes.json").write_text(json.dumps(data["scenes"], ensure_ascii=False), encoding="utf-8")
-    run_python("scripts/narrate.py", "--language", data["language"], "--gender", data["voice"],
-               "--target-seconds", str(data["duration"]), "--script", str(out / "script.txt"),
-               "--country", data["country"], "--niche", data["niche"], "--scenes", str(out / "scenes.json"))
+    imported = args.intake and (args.intake/"narration-report.json").is_file()
+    if imported:
+        report = json.loads((args.intake/"narration-report.json").read_text(encoding="utf-8"))
+        words = report["words"]
+        if " ".join(data["script"].split()) != " ".join(word["text"] for word in words):
+            raise ValueError("Planned narration must preserve every transcribed word in its original order")
+        if report["language"] != data["language"]:
+            raise ValueError("Imported audio language does not match the episode")
+        Path("public").mkdir(exist_ok=True)
+        shutil.copyfile(args.intake/"narration.wav",Path("public/narration.wav"))
+        frames = math.ceil(float(report["durationSeconds"])*30)+15
+        props = {"words":words,"durationInFrames":frames,"language":data["language"],"voice":"original"}
+        (out/"props.json").write_text(json.dumps(props,ensure_ascii=False),encoding="utf-8")
+        shutil.copyfile(args.intake/"narration-report.json",out/"narration-report.json")
+    else:
+        target = [] if args.natural_duration else ["--target-seconds",str(data["duration"])]
+        run_python("scripts/narrate.py", "--language", data["language"], "--gender", data["voice"],
+                   *target, "--script", str(out / "script.txt"), "--country", data["country"],
+                   "--niche", data["niche"], "--scenes", str(out / "scenes.json"))
+        if args.natural_duration:
+            props = json.loads((out/"props.json").read_text(encoding="utf-8"))
+            actual = round(props["durationInFrames"]/30)
+            maximum = 180 if data["format"]=="9:16" else (600 if data["niche"]=="terror_misterios" else 300)
+            if not 15 <= actual <= maximum:
+                raise ValueError("Natural narration length exceeds supported format duration")
+            data["duration"] = actual
     run_python("scripts/media.py", "--scenes", str(out / "scenes.json"))
     props_path = out / "props.json"
     props = json.loads(props_path.read_text(encoding="utf-8"))

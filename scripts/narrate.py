@@ -77,9 +77,6 @@ def main():
     parser.add_argument("--niche", default="rankings")
     parser.add_argument("--scenes", type=Path)
     args = parser.parse_args()
-    scenes = json.loads(args.scenes.read_text(encoding="utf-8")) if args.scenes else []
-    pauses = [(scenes[i+1]["startWord"] if i+1 < len(scenes) else None, scene.get("pauseAfter", 0)) for i, scene in enumerate(scenes) if scene.get("pauseAfter", 0)]
-    pause_total = sum(seconds for _, seconds in pauses)
     code, voice, text = DEMOS[args.language]
     if args.gender == "female":
         voice = FEMALE_VOICES[args.language]
@@ -117,9 +114,9 @@ def main():
     if not duration or not np.any(samples):
         raise RuntimeError("Narration is empty or silent.")
     if args.target_seconds:
-        target = args.target_seconds - 0.5 - pause_total
+        target = args.target_seconds - 0.5
         if target <= 0:
-            raise RuntimeError("Pauses exceed requested duration")
+            raise RuntimeError("Invalid target duration")
         rate = duration / target
         if not 0.75 <= rate <= 1.35:
             raise RuntimeError(f"Script duration {duration:.1f}s is too far from target {args.target_seconds:.1f}s; adjust script length")
@@ -144,29 +141,6 @@ def main():
     if not words or score < 0.75:
         raise RuntimeError(f"Transcription similarity too low: {score:.2f}; transcript: {recognized}")
     words = align_script(text, words, duration)
-    if pauses:
-        with wave.open(str(audio), "rb") as wav:
-            params = wav.getparams()
-            source = wav.readframes(wav.getnframes())
-        sr = params.framerate
-        chunks = []
-        previous = 0
-        shift = 0
-        for boundary, seconds in pauses:
-            index = len(words) if boundary is None else boundary
-            at = min(len(source) // 2, max(previous, round((words[index-1]["end"] - shift) * sr)))
-            gap = round(seconds * sr)
-            chunks.extend([source[previous*2:at*2], bytes(2 * gap)])
-            previous = at
-            for word in words[index:]:
-                word["start"] += gap / sr
-                word["end"] += gap / sr
-            shift += gap / sr
-        chunks.append(source[previous*2:])
-        with wave.open(str(audio), "wb") as wav:
-            wav.setparams(params)
-            wav.writeframes(b"".join(chunks))
-        duration += shift
     props = {"words": words, "durationInFrames": math.ceil(duration * 30) + 15,
              "language": args.language, "voice": voice}
     Path("out").mkdir(exist_ok=True)
