@@ -270,6 +270,8 @@ def main():
     notes = []
     if any(scene["kind"] == "fallback" for scene in media):
         notes.append("Some scenes use fallback cards. Review or replace before publication.")
+    if any(scene.get("provider", "") == "NASA Image and Video Library" for scene in media):
+        notes.append("Review individual NASA media source rights and credits before publication; avoid implying NASA endorsement.")
     if any(scene.get("provider", "").startswith("Openverse") for scene in media):
         notes.append("Check the original source page for Openverse assets before publication.")
     if any(scene.get("aiGenerated") for scene in media):
