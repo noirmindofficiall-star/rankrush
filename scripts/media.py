@@ -122,6 +122,7 @@ def pixabay_media(scene, key):
 def nasa_media(scene):
     # NASA's Image and Video Library is public; individual source rights still need review.
     base = "https://images-api.nasa.gov"
+    query_terms = set(re.findall(r"[A-Za-z0-9]{3,}", scene["query"].casefold()))
     for kind in ("video", "image"):
         data = get_json(base + "/search", {"q": scene["query"], "media_type": kind, "page_size": 5})
         for item in data.get("collection", {}).get("items", []):
@@ -129,6 +130,10 @@ def nasa_media(scene):
             nasa_id = metadata.get("nasa_id", "")
             center = metadata.get("center", "")
             if not re.fullmatch(r"[A-Za-z0-9 _.-]{1,300}", nasa_id) or not center:
+                continue
+            searchable = " ".join([metadata.get("title", ""), *metadata.get("keywords", [])])
+            asset_terms = set(re.findall(r"[A-Za-z0-9]{3,}", searchable.casefold()))
+            if len(query_terms) > 1 and len(query_terms & asset_terms) < 2:
                 continue
             rights = " ".join(str(metadata.get(field, "")) for field in ("copyright", "description", "secondary_creator"))
             if re.search(r"copyright|all rights reserved|used with permission|courtesy of", rights, re.I):
