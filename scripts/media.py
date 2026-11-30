@@ -119,6 +119,38 @@ def pixabay_media(scene, key):
                    "licenseUrl": license_url, "source": item["pageURL"],
                    "url": url, "kind": "image"}
 
+def nasa_media(scene):
+    # NASA's Image and Video Library is public; individual source rights still need review.
+    base = "https://images-api.nasa.gov"
+    for kind in ("video", "image"):
+        data = get_json(base + "/search", {"q": scene["query"], "media_type": kind, "page_size": 5})
+        for item in data.get("collection", {}).get("items", []):
+            metadata = (item.get("data") or [{}])[0]
+            nasa_id = metadata.get("nasa_id", "")
+            center = metadata.get("center", "")
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", nasa_id) or not center:
+                continue
+            rights = " ".join(str(metadata.get(field, "")) for field in ("copyright", "description", "secondary_creator"))
+            if re.search(r"copyright|all rights reserved|used with permission|courtesy of", rights, re.I):
+                continue
+            manifest = get_json(base + "/asset/" + urllib.parse.quote(nasa_id), {})
+            extensions = (".mp4",) if kind == "video" else (".jpg", ".jpeg", ".png")
+            urls = [entry.get("href", "") for entry in manifest.get("collection", {}).get("items", [])]
+            urls = [url.replace("http://", "https://", 1) for url in urls
+                    if urllib.parse.urlparse(url).hostname in {"images-assets.nasa.gov", "images.nasa.gov"}
+                    and urllib.parse.urlparse(url).path.lower().endswith(extensions)]
+            if not urls:
+                continue
+            url = min(urls, key=lambda value: (0 if "~medium." in value else 1 if "~small." in value else 2 if "~large." in value else 3))
+            creator = metadata.get("photographer") or metadata.get("secondary_creator")
+            yield {"provider": "NASA Image and Video Library",
+                   "title": metadata.get("title") or scene["query"],
+                   "author": "NASA/" + center + ("; " + creator if creator else ""),
+                   "license": "NASA media use guidelines (review individual source)",
+                   "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+                   "source": "https://images.nasa.gov/details/" + nasa_id,
+                   "url": url, "kind": kind}
+
 def openverse_media(scene):
     data = get_json("https://api.openverse.org/v1/images/",
         {"q": scene["query"], "license": "cc0,pdm,by", "excluded_source": "wikimedia",
@@ -248,6 +280,8 @@ def select_media(scene, stem, used, fingerprints=None):
     key = os.getenv("PEXELS_API_KEY")
     pixabay_key = os.getenv("PIXABAY_API_KEY")
     sources = []
+    if scene.get("provider") == "nasa":
+        sources.append(lambda: nasa_media(scene))
     if pixabay_key and scene.get("provider") == "pixabay":
         sources.append(lambda: pixabay_media(scene, pixabay_key))
     if key and not scene.get("documentary"):
