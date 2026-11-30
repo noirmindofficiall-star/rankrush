@@ -118,3 +118,23 @@ atribuição em credit quando aplicável. O sistema registra a declaração e a
 origem em source-provenance.json e publication.txt; não certifica direitos.
 Não há download de páginas sociais sem arquivo autorizado, cookies ou serviços
 pagos. Limite de 500 MB e 30 minutos por arquivo.
+
+## Testes de narração e fontes
+
+Em Actions, use **RankRush - Testar vozes Gemini** para gerar amostras
+de Algieba, Charon e Achird em português. A opção `languages` testa
+as combinações adicionais de idioma e voz; `spanish_female` repete
+somente a voz feminina em espanhol. O fluxo manual executa na branch
+main e guarda os áudios como artefato. O Gemini usa a chave já cadastrada,
+respeita a cota disponível e aplica até duas novas tentativas em caso de
+HTTP 429 temporário. O motor local Kokoro pode ser selecionado na fábrica.
+
+Em **RankRush - Testar fontes de midia**, as opções `pixabay` e `nasa`
+fazem pesquisas, downloads reais e seleção de mídia com procedência.
+O Pixabay usa a chave cadastrada, com respostas em cache por 24 horas.
+Nas cenas do pacote editorial, `"provider": "pixabay"` ou
+`"provider": "nasa"` priorizam a fonte indicada. A NASA é especialmente
+útil para temas científicos; confira os direitos de cada arquivo no
+link de procedência antes de publicar. Os créditos seguem nos relatórios
+da edição. Pexels requer uma chave própria, e Unsplash ainda não foi
+integrado.
