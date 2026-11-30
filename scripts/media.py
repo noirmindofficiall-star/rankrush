@@ -263,6 +263,8 @@ def try_generate(scene, stem):
 
 def select_media(scene, stem, used, fingerprints=None):
     fingerprints = fingerprints if fingerprints is not None else set()
+    expected = scene.get("expected_visual")
+    rejected_semantic = 0
 
     if scene.get("black"):
         return {"provider": "RankRush", "kind": "black", "title": scene["label"]}
@@ -326,6 +328,15 @@ def select_media(scene, stem, used, fingerprints=None):
                         target.unlink(missing_ok=True)
                         continue
                     score = quality["score"] + relevance(candidate, scene["query"])
+                    if expected:
+                        from semantic_visual import similarity, MIN_SIMILARITY
+                        visual_score = similarity(target, candidate["kind"], expected)
+                        quality["semanticSimilarity"] = round(visual_score, 4)
+                        if visual_score < MIN_SIMILARITY:
+                            rejected_semantic += 1
+                            target.unlink(missing_ok=True)
+                            continue
+                        score += 180 * visual_score
                     explicit = scene.get("commons_file")
                     if explicit and candidate["title"].removeprefix("File:").replace("_", " ").casefold() == explicit.replace("_", " ").casefold():
                         score += 1000
@@ -350,7 +361,8 @@ def select_media(scene, stem, used, fingerprints=None):
         if generated:
             return generated
     return {"provider": "RankRush", "kind": "fallback", "title": scene["query"],
-        "reason": "No verified licensed media found"}
+        "reason": "No media passed visual-textual validation" if rejected_semantic else "No verified licensed media found",
+        "semanticRejectedCount": rejected_semantic}
 
 def main():
     parser = argparse.ArgumentParser()
@@ -371,7 +383,8 @@ def main():
         media = select_media(scene, directory / f"scene-{index}", used, fingerprints)
         results.append({**media, "query": scene["query"], "start": 0 if index == 0 else words[start]["start"],
             **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor", "aiGenerationFailed") if key in scene},
-            "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {})})
+            "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {}),
+            **({"expectedVisual": scene["expected_visual"]} if scene.get("expected_visual") else {})})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     Path("out/media-credits.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
