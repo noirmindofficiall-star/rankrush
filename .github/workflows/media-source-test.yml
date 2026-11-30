@@ -1,0 +1,55 @@
+name: RankRush - Testar fontes de midia
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Check source access
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError, URLError
+
+          def query(url, params):
+              request = Request(url + "?" + urlencode(params), headers={"User-Agent": "RankRush/0.1"})
+              with urlopen(request, timeout=45) as response:
+                  return json.load(response)
+
+          key = os.environ.get("PIXABAY_API_KEY", "").strip()
+          tests = [
+              ("Pixabay images", "https://pixabay.com/api/", {"key": key, "q": "mountain", "image_type": "photo", "safesearch": "true", "per_page": 3}, lambda d: len(d["hits"])),
+              ("Pixabay videos", "https://pixabay.com/api/videos/", {"key": key, "q": "mountain", "safesearch": "true", "per_page": 3}, lambda d: len(d["hits"])),
+              ("NASA images", "https://images-api.nasa.gov/search", {"q": "Mars", "media_type": "image", "page_size": 3}, lambda d: len(d["collection"]["items"])),
+              ("NASA videos", "https://images-api.nasa.gov/search", {"q": "Mars", "media_type": "video", "page_size": 3}, lambda d: len(d["collection"]["items"])),
+          ]
+          failed = False
+          for name, url, params, count in tests:
+              try:
+                  if name.startswith("Pixabay") and not key:
+                      raise RuntimeError("Pixabay key not configured")
+                  results = count(query(url, params))
+                  if results < 1:
+                      raise RuntimeError("No results")
+                  print(f"{name}: OK ({results} results)")
+              except HTTPError as error:
+                  print(f"{name}: HTTP {error.code}")
+                  failed = True
+              except (URLError, RuntimeError, KeyError, ValueError) as error:
+                  print(f"{name}: {type(error).__name__}")
+                  failed = True
+          if failed:
+              raise SystemExit(1)
+          PY
