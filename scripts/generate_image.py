@@ -109,7 +109,11 @@ def get_reference(scene):
 
 def generate_scene_image(scene, target):
     name = scene.get("ai_model","sd15_lcm")
-    width,height = (640,384) if scene.get("format")=="16:9" else (384,640)
+    landscape = scene.get("format")=="16:9"
+    if scene.get("detailed_generation"):
+        width,height = (832,480) if landscape else (480,832)
+    else:
+        width,height = (640,384) if landscape else (384,640)
     prompt = scene["ai_prompt"]
     seed = scene["ai_seed"]
     start = time.monotonic()

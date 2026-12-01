@@ -261,14 +261,29 @@ def try_generate(scene, stem):
         print("Local AI image generation unavailable:", type(error).__name__)
         return None
 
-def select_media(scene, stem, used, fingerprints=None):
+def visual_description(scene):
+    description = scene.get("expected_visual")
+    time_of_day = scene.get("time_of_day")
+    if description and time_of_day in {"day", "dusk", "night", "dawn"}:
+        # The structured time is authoritative when the model prose contradicts it.
+        description = re.sub(r"\b(?:daylight|daytime|dusk|sunset|nighttime|night|dawn|sunrise)\b",
+                             time_of_day, description, flags=re.IGNORECASE)
+        if time_of_day not in description.casefold().split():
+            description += ", " + time_of_day + " lighting"
+    return description
+
+def select_media(scene, stem, used, fingerprints=None, generation_budget=None, retry=True, reference_groups=None):
     fingerprints = fingerprints if fingerprints is not None else set()
+    expected = visual_description(scene)
+    rejected_semantic = 0
 
     if scene.get("black"):
         return {"provider": "RankRush", "kind": "black", "title": scene["label"]}
     if scene.get("map_country"):
         return {"provider": "Natural Earth", "kind": "map", "mapCountry": scene["map_country"],
             "title": "Natural Earth country map: " + scene["label"],
+            **({"mapPoint": scene["map_point"]} if scene.get("map_point") else {}),
+            **({"mapLabel": scene["map_label"]} if scene.get("map_label") else {}),
             "author": "Natural Earth contributors", "license": "Public domain",
             "licenseUrl": "https://www.naturalearthdata.com/about/terms-of-use/",
             "source": "https://www.naturalearthdata.com/", "changes": "Projected, colored and animated."}
@@ -318,7 +333,8 @@ def select_media(scene, stem, used, fingerprints=None):
                 try:
                     target = download(candidate, stem.with_name(stem.name + f"-{attempts}"))
                     quality = assess_visual(target, scene.get("format"), scene.get("documentary", False))
-                    if quality["brightness"] < 8 or quality["sharpness"] < 0.3:
+                    if (quality["brightness"] < 8 or quality["sharpness"] < 0.3
+                            or (scene.get("time_of_day") == "night" and quality["brightness"] > 155)):
                         target.unlink(missing_ok=True)
                         continue
                     fingerprint = quality["fingerprint"]
@@ -326,6 +342,16 @@ def select_media(scene, stem, used, fingerprints=None):
                         target.unlink(missing_ok=True)
                         continue
                     score = quality["score"] + relevance(candidate, scene["query"])
+                    if expected:
+                        from semantic_visual import review, accepted
+                        visual_score, detail_scores = review(target, candidate["kind"], expected)
+                        quality["semanticSimilarity"] = round(visual_score, 4)
+                        quality["semanticDetails"] = {key: round(value, 4) for key, value in detail_scores.items()}
+                        if not accepted(visual_score, detail_scores):
+                            rejected_semantic += 1
+                            target.unlink(missing_ok=True)
+                            continue
+                        score += 180 * visual_score + 80 * min(detail_scores.values(), default=visual_score)
                     explicit = scene.get("commons_file")
                     if explicit and candidate["title"].removeprefix("File:").replace("_", " ").casefold() == explicit.replace("_", " ").casefold():
                         score += 1000
@@ -345,12 +371,69 @@ def select_media(scene, stem, used, fingerprints=None):
             fingerprints.add(quality["fingerprint"])
             return {**candidate, "file": str(target.relative_to("public")), "quality": quality,
                 "changes": "Cropped, resized or excerpted; subtle color and sharpness correction; integrated into narrated video."}
+    if expected and retry:
+        stopwords = {"a","an","the","and","of","with","at","in","on","near","surrounding"}
+        compact = " ".join(word for word in re.findall(r"\w+", expected) if word.lower() not in stopwords)
+        compact = " ".join(compact.split()[:5])
+        alternatives = list(dict.fromkeys((compact, expected.rstrip(".")[:100])))
+        for alternative in alternatives:
+            if not alternative or alternative.casefold() == scene["query"].casefold():
+                continue
+            alternate_scene = {**scene, "query": alternative}
+            alternate_scene.pop("ai_prompt", None)
+            alternate_scene.pop("generation_prompt", None)
+            alternate = select_media(alternate_scene, stem.with_name(stem.name + "-alt-" + str(alternatives.index(alternative))),
+                                     used, fingerprints, retry=False)
+            if alternate["kind"] != "fallback":
+                alternate["replacementQuery"] = alternative
+                return alternate
+            rejected_semantic += alternate.get("semanticRejectedCount", 0)
     if scene.get("ai_prompt") and scene.get("ai_mode") == "fallback":
         generated = try_generate(scene, stem)
         if generated:
             return generated
+    if (expected and scene.get("generation_prompt") and generation_budget is not None
+            and generation_budget[0] > 0 and not scene.get("ai_prompt")
+            and scene.get("media_kind") != "video"):
+        generation_budget[0] -= 1
+        prompt = scene["generation_prompt"]
+        if scene.get("time_of_day") not in (None, "unspecified"):
+            prompt = re.sub(r"\b(?:daylight|daytime|dusk|sunset|nighttime|night|dawn|sunrise)\b",
+                            scene["time_of_day"], prompt, flags=re.IGNORECASE)
+            prompt += ", lighting and time of day: " + scene["time_of_day"]
+        context = ", ".join(scene[key] for key in ("location", "period", "shot") if scene.get(key) not in (None, "unspecified", "auto"))
+        prompt = "Realistic documentary photograph. Clearly visible " + expected + ". " + context + ". " + prompt
+        generation_scene = {**scene, "ai_model": "sd15_lcm", "ai_prompt": prompt, "detailed_generation": True,
+                            "ai_seed": int(hashlib.sha256(prompt.encode()).hexdigest()[:8], 16)}
+        group = scene.get("visual_group")
+        reference = reference_groups.get(group) if reference_groups and group else None
+        if reference:
+            generation_scene.update({
+                "ai_model": "ip_adapter", "ai_reference": reference["file"],
+                "ai_reference_credit": reference["author"],
+                "ai_reference_rights": reference["license"],
+            })
+        generated = try_generate(generation_scene, stem)
+        if generated:
+            from semantic_visual import review, accepted
+            target = Path("public") / generated["file"]
+            score, detail_scores = review(target, "image", expected)
+            generated["quality"]["semanticSimilarity"] = round(score, 4)
+            generated["quality"]["semanticDetails"] = {key: round(value, 4) for key, value in detail_scores.items()}
+            if accepted(score, detail_scores):
+                generated["replacementReason"] = "No licensed candidate passed visual validation"
+                if reference:
+                    generated["referenceGroup"] = group
+                    generated["referenceFile"] = reference["file"]
+                return generated
+            target.unlink(missing_ok=True)
+            rejected_semantic += 1
+            scene["aiGenerationFailed"] = "VisualMismatch"
+        else:
+            scene["aiGenerationFailed"] = generation_scene.get("aiGenerationFailed", "GenerationUnavailable")
     return {"provider": "RankRush", "kind": "fallback", "title": scene["query"],
-        "reason": "No verified licensed media found"}
+        "reason": "No media passed visual-textual validation" if rejected_semantic else "No verified licensed media found",
+        "semanticRejectedCount": rejected_semantic}
 
 def main():
     parser = argparse.ArgumentParser()
@@ -365,13 +448,22 @@ def main():
     results = []
     used = set()
     fingerprints = set()
+    generation_budget = [max(0, 4 - sum(bool(scene.get("ai_prompt")) for scene in scenes))]
+    reference_groups = {}
     for index, scene in enumerate(scenes):
         start = scene.get("visualStartWord", scene["startWord"]) if "startWord" in scene else starts[scene["sentence"]]
         scene["documentary"] = "sound" in scene
-        media = select_media(scene, directory / f"scene-{index}", used, fingerprints)
+        media = select_media(scene, directory / f"scene-{index}", used, fingerprints, generation_budget,
+                             reference_groups=reference_groups)
+        group = scene.get("visual_group")
+        if group and media["kind"] == "image" and media.get("file") and (media.get("aiGenerated") or media.get("license") in {"Public domain", "CC0", "CC0 1.0"}):
+            reference_groups.setdefault(group, media)
         results.append({**media, "query": scene["query"], "start": 0 if index == 0 else words[start]["start"],
             **{key: scene[key] for key in ("still", "overlay", "sound", "beat", "transition", "camera", "effect", "caption", "graphic", "route", "enhance", "lighting", "shot", "music_level", "memeText", "focalPoint", "visualAnchor", "aiGenerationFailed") if key in scene},
-            "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {})})
+            "label": scene["label"], **({"rank": scene["rank"]} if "rank" in scene else {}),
+            **({"expectedVisual": scene["expected_visual"]} if scene.get("expected_visual") else {}),
+            **({"visualGroup": group} if group else {}),
+            **{key: scene[key] for key in ("time_of_day", "location", "period") if key in scene}})
     props["scenes"] = results
     Path("out/props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     Path("out/media-credits.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

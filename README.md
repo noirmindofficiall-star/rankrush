@@ -168,3 +168,21 @@ visual desejado, localização, período, horário, grupo de cenário e enquadra
 Se a fonte for áudio, os tempos vêm da transcrição original. No PDF, os tempos
 definitivos são obtidos após a narração. A seleção e a substituição semântica de
 mídia serão acrescentadas nas etapas seguintes. O plano não é um MP4.
+
+## Renderização de um roteiro ou áudio importado
+
+1. Execute **RankRush - Importar audio ou roteiro** com plan=true.
+2. Abra a execução concluída e copie o número identificador da URL (depois de /runs/).
+3. Execute **RankRush - Renderizar plano importado** com esse identificador.
+4. Baixe o artefato rankrush-imported-video com o MP4, storyboard, miniatura,
+   créditos, metadados de publicação, relatório de som e quality-report.json.
+
+O áudio importado mantém sua voz e a ordem das palavras; o roteiro escrito usa
+a voz escolhida e sua duração natural. A verificação de imagens usa CLIP em CPU.
+Se nenhuma mídia licenciada for compatível, tenta uma busca alternativa e pode
+gerar uma reconstrução em SD1.5 LCM, com até quatro tentativas por episódio.
+O IP-Adapter pode reutilizar uma referência de cenário recorrente, com créditos
+registrados. Os modelos trabalham no runner padrão e não exigem API paga.
+Imagens geradas são identificadas como ilustrações nos créditos. Examine o
+storyboard e os avisos em quality-report.json antes de publicar, especialmente
+quando houver criticalIssues ou status needs_review.

@@ -192,7 +192,7 @@ def validate(settings, episode):
                 item[key] = scene.get(key, False)
             item["overlay"] = text(scene["overlay"], "overlay", 140) if scene.get("overlay") else ""
             item["sound"] = scene.get("sound", "drone")
-            if item["sound"] not in ("drone", "wind", "crickets", "whistle_far", "whistle_near", "whistle_inside", "silence"):
+            if item["sound"] not in ("drone", "wind", "crickets", "whistle_far", "whistle_near", "whistle_inside", "silence", "forest", "farm", "room", "wood"):
                 raise ValueError("Unsupported sound cue")
             pause = scene.get("pause_after", 0)
             if type(pause) not in (int, float) or not 0 <= pause <= 10:
@@ -228,6 +228,13 @@ def validate(settings, episode):
             if not isinstance(code, str) or len(code) != 3 or not code.isdigit():
                 raise ValueError("map_country must be a 3-digit ISO numeric country code, e.g. 076 for Brazil")
             item["map_country"] = code
+            if "map_point" in scene:
+                point = scene["map_point"]
+                if not isinstance(point, list) or len(point) != 2 or any(type(x) not in (int, float) for x in point) or not -180 <= point[0] <= 180 or not -90 <= point[1] <= 90:
+                    raise ValueError("Map point requires longitude and latitude")
+                item["map_point"] = point
+            if scene.get("map_label"):
+                item["map_label"] = text(scene["map_label"], "map label", 80)
         script_parts.append(narration)
         media.append(item)
         start_word += len(narration.split())

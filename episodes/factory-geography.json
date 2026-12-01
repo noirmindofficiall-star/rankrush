@@ -31,14 +31,20 @@
     "sources": [
       "https://whc.unesco.org/en/list/403/",
       "https://whc.unesco.org/en/list/1418",
-      "https://oceanservice.noaa.gov/facts/highestpoint.html"
+      "https://oceanservice.noaa.gov/facts/highestpoint.html",
+      "https://whc.unesco.org/en/list/403/maps/"
     ],
     "scenes": [
       {
         "label": "Tanzânia, África",
         "query": "Tanzania country map",
         "map_country": "834",
-        "narration": "Você conhece essas três montanhas? Na Tanzânia,"
+        "narration": "Você conhece essas três montanhas? Na Tanzânia,",
+        "map_point": [
+          37.36667,
+          -3.06667
+        ],
+        "map_label": "Kilimanjaro, Tanzânia"
       },
       {
         "label": "Kilimanjaro, Tanzânia",

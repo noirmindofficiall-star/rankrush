@@ -1,0 +1,29 @@
+name: RankRush - Testar substituicao visual
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/test_replacement_generation.py'
+      - 'scripts/generate_image.py'
+      - 'scripts/media.py'
+      - '.github/workflows/replacement-generation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replacement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install generation and review dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-generation.txt
+      - name: Generate and validate a real replacement
+        run: python scripts/test_replacement_generation.py

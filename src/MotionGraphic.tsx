@@ -32,14 +32,14 @@ export const Pulse: React.FC<{size?: number}> = ({size = 100}) => (
   <Lottie animationData={pulse} loop style={{width: size, height: size}} />
 );
 
-export const CountryMap: React.FC<{country: string; accent: string; shade: string; route?: [number, number][]}> = ({country, accent, shade, route}) => {
+export const CountryMap: React.FC<{country: string; accent: string; shade: string; route?: [number, number][]; point?: [number, number]; label?: string}> = ({country, accent, shade, route, point, label}) => {
   const {width, height} = useVideoConfig();
   const frame = useCurrentFrame();
   const selected = countries.find(item => String(item.id).padStart(3, "0") === country);
   if (!selected) throw new Error("Country code not available in Natural Earth: " + country);
   const projection = geoNaturalEarth1().fitExtent([[50, height * .20], [width - 50, height * .65]], {type: "Sphere"});
   const path = geoPath(projection);
-  const [x, y] = path.centroid(selected);
+  const [x, y] = (point && projection(point)) || path.centroid(selected);
   const zoom = interpolate(frame, [0, 60], [1, route ? 1 : 1.65], {extrapolateRight: "clamp"});
   const points = (route ?? []).map(point => projection(point)).filter((point): point is [number, number] => point !== null);
   const progress = interpolate(frame, [0, 55], [0, 1], {extrapolateRight:"clamp"});
@@ -57,6 +57,7 @@ export const CountryMap: React.FC<{country: string; accent: string; shade: strin
         </svg>
         <div style={{position: "absolute", left: x - 50, top: y - 50}}><Pulse size={100} /></div>
       </AbsoluteFill>
+      {label && <div style={{position: "absolute", left: "10%", right: "10%", bottom: "20%", textAlign: "center", color: "#fff", fontFamily: "Libre Baskerville Variable, Georgia, serif", fontSize: width > height ? 48 : 42, textShadow: "0 2px 8px #000"}}>{label}</div>}
     </AbsoluteFill>
   );
 };

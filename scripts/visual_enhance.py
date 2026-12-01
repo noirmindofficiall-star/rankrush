@@ -3,6 +3,8 @@ import functools
 import json
 from pathlib import Path
 import urllib.request
+import urllib.error
+import time
 import shutil
 import subprocess
 
@@ -70,9 +72,21 @@ def restoration_model():
     if not path.exists():
         temporary = path.with_suffix(".part")
         try:
-            with urllib.request.urlopen("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth", timeout=90) as response, temporary.open("wb") as destination:
-                shutil.copyfileobj(response,destination)
-            temporary.replace(path)
+            url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth"
+            for attempt in range(3):
+                try:
+                    request = urllib.request.Request(url if attempt == 0 else url + "?retry=" + str(time.time_ns()),
+                                                     headers={"Cache-Control": "no-cache"})
+                    with urllib.request.urlopen(request, timeout=90) as response, temporary.open("wb") as destination:
+                        shutil.copyfileobj(response, destination)
+                    temporary.replace(path)
+                    break
+                except (urllib.error.URLError, TimeoutError) as error:
+                    temporary.unlink(missing_ok=True)
+                    if attempt == 2:
+                        raise
+                    print("Restoration model download retry:", type(error).__name__)
+                    time.sleep(2 ** attempt)
         finally:
             temporary.unlink(missing_ok=True)
     model = ModelLoader().load_from_file(str(path))
@@ -114,7 +128,7 @@ def storyboard(scenes, duration):
     entries = []
     for i, scene in enumerate(scenes):
         end = scenes[i+1]["start"] if i+1<len(scenes) else duration
-        entry = {key: scene[key] for key in ("label","query","kind","start","beat","camera","shot","visualAnchor","lighting","music_level","file","originalFile","focalPoint","enhancement") if key in scene}
+        entry = {key: scene[key] for key in ("label","query","kind","start","beat","camera","shot","visualAnchor","lighting","music_level","file","originalFile","focalPoint","enhancement","time_of_day","location","period","visualGroup","referenceGroup","expectedVisual","quality") if key in scene}
         entry.update(end=end, seconds=round(end-scene["start"],3))
         entries.append(entry)
     (OUT/"storyboard.json").write_text(json.dumps(entries,ensure_ascii=False,indent=2),encoding="utf-8")

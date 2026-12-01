@@ -1,0 +1,95 @@
+name: RankRush - Renderizar plano importado
+on:
+  workflow_dispatch:
+    inputs:
+      intake_run_id:
+        description: ID numerico da execucao Importar audio ou roteiro
+        type: string
+        required: true
+      tts_provider:
+        description: Motor de voz quando a fonte e escrita
+        type: choice
+        options: [auto, gemini, kokoro]
+        default: auto
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/render-intake.yml'
+      - 'scripts/finish.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install CPU dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng poppler-utils tesseract-ocr fonts-dejavu-core
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-voice.txt -r requirements-visual.txt -r requirements-generation.txt
+          npm install
+      - uses: actions/download-artifact@v5
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: rankrush-intake
+          run-id: ${{ inputs.intake_run_id }}
+          github-token: ${{ github.token }}
+          path: out/intake
+      - name: Prepare real imported-audio test
+        if: github.event_name == 'pull_request'
+        run: |
+          python -m pip install faster-whisper==1.1.1 'huggingface-hub<1'
+          mkdir -p inputs
+          espeak-ng -s 145 -w inputs/test-narration.wav "An old farmhouse had a wooden gate and an empty cattle pen. The quiet rural yard was surrounded by trees and dense bushes. At dawn the wind moved through the leaves. A small wooden cabin stood beside the dirt road. The sky was pale and the fields were still."
+          python scripts/intake.py --source inputs/test-narration.wav --kind audio --language en --repository-inputs-only
+          python scripts/plan_input.py --theme "An empty rural farmhouse" --niche terror_misterios --language en --country "United States" --format 16:9 --caption-mode off
+      - name: Render the imported plan without changing the voice
+        env:
+          RR_TTS_PROVIDER: ${{ github.event_name == 'workflow_dispatch' && inputs.tts_provider || 'kokoro' }}
+          GEMINI_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.GEMINI_API_KEY || '' }}
+          PIXABAY_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.PIXABAY_API_KEY || '' }}
+          PEXELS_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.PEXELS_API_KEY || '' }}
+        run: |
+          test -f out/intake/planned-episode.json
+          python scripts/episode.py --file out/intake/planned-episode.json --intake out/intake --natural-duration
+          npx tsc --noEmit
+          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of json out/video.mp4 > out/probe.json
+          python scripts/finish.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: rankrush-imported-video
+          path: |
+            out/video.mp4
+            out/intake/scene-plan.json
+            out/storyboard.json
+            out/storyboard.jpg
+            out/sound-cues.json
+            out/publication.txt
+            out/publication.json
+            out/media-credits.json
+            out/media-credits.txt
+            out/audio-credits.txt
+            out/mix-report.json
+            out/narration-report.json
+            out/probe.json
+            out/thumbnail.jpg
+            out/quality-report.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Verify imported video
+        if: github.event_name == 'pull_request'
+        run: |
+          python -c 'import json; i=json.load(open("out/intake/narration-report.json")); o=json.load(open("out/narration-report.json")); q=json.load(open("out/quality-report.json")); p=json.load(open("out/probe.json")); assert i==o; assert not q["criticalIssues"], q; assert any(s["codec_type"]=="video" and s["width"]==1920 and s["height"]==1080 for s in p["streams"]),p; assert abs(q["durationSeconds"]-i["durationSeconds"])<=1,q'
