@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: cravo-lele-${{ github.ref }}
   cancel-in-progress: true
@@ -19,10 +20,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - name: Import authorized source and divide its seven blocks
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-source
+          run-id: 46546522934
+          github-token: ${{ github.token }}
+          path: out
+      - name: Verify the previously prepared source
         run: |
-          python scripts/intake.py --source inputs/cravo-lele-roteiro.txt --kind script --language pt --brief inputs/cravo-lele-direcao-visual.txt --repository-inputs-only
-          python scripts/plan_sections.py split
+          python -c 'from pathlib import Path; assert len(Path("out/intake/source-text.txt").read_text().split())==841'
       - uses: actions/upload-artifact@v6
         with:
           name: cravo-source
@@ -51,6 +57,17 @@ jobs:
         with:
           name: cravo-source
           path: out
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-plan-${{ matrix.block }}
+          run-id: 46546522934
+          github-token: ${{ github.token }}
+          path: out/recovered
+      - name: Recover validated checkpoint
+        env:
+          BLOCK: ${{ matrix.block }}
+        run: |
+          if test -f out/recovered/plan-progress.json; then cp out/recovered/plan-progress.json "out/blocks/$BLOCK/plan-progress.json"; fi
       - name: Plan block in parallel
         env:
           BLOCK: ${{ matrix.block }}
