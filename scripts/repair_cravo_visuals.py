@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import shutil
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps, ImageStat
 
 from episode import validate
 from generate_image import generate_scene_image
@@ -83,6 +84,20 @@ def generate(group, reference=None):
             return
     raise RuntimeError("No acceptable generated asset for "+group)
 
+def grade_image(source, target, group, time_of_day):
+    image = Image.open(source).convert("RGB")
+    if group == "family_photo":
+        image = image.filter(ImageFilter.GaussianBlur(1.3))
+    else:
+        image = ImageEnhance.Color(image).enhance(.75)
+        toned = ImageOps.colorize(ImageOps.grayscale(image), "#17120f", "#e1d1b3")
+        image = Image.blend(image, toned, .14)
+    if time_of_day == "night":
+        brightness = ImageStat.Stat(ImageOps.grayscale(image)).mean[0]
+        if brightness > 55:
+            image = ImageEnhance.Brightness(image).enhance(min(.78, 70 / brightness))
+    image.save(target,quality=96)
+
 def assemble():
     first = Path("out/first")
     intake = Path("out/intake")
@@ -98,6 +113,7 @@ def assemble():
     directory = Path("public/media")
     directory.mkdir(parents=True,exist_ok=True)
     results=[]
+    graded={}
     for i,(group,old) in enumerate(zip(ASSIGNMENTS,original)):
         if group=="map":
             assert old["kind"]=="map"
@@ -106,10 +122,26 @@ def assemble():
         folder=assets/("cravo-asset-"+group)
         asset=json.loads((folder/"asset.json").read_text())
         target=directory/f"repair-{i:02d}.jpg"
-        shutil.copyfile(folder/"image.jpg",target)
+        expected, time_of_day = GROUPS[group]
+        if group in ("cow","horse") or (group=="yard" and i+1>=23):
+            time_of_day="night"
+            expected=expected.replace("at dusk","at night")
+        key=(group,time_of_day)
+        if key not in graded:
+            graded_path=directory/f"graded-{group}-{time_of_day}.jpg"
+            grade_image(folder/"image.jpg",graded_path,group,time_of_day)
+            quality=assess_visual(graded_path,"16:9",True)
+            score,details=review(graded_path,"image",expected)
+            quality.update(semanticSimilarity=round(score,4),semanticDetails={k:round(v,4) for k,v in details.items()})
+            if not accepted(score,details):
+                print(f"Graded visual needs review: {group} {time_of_day}: {quality}",flush=True)
+            graded[key]=(graded_path,quality)
+        graded_path,quality=graded[key]
+        shutil.copyfile(graded_path,target)
         row={**old,**asset,"file":str(target.relative_to("public")),
-             "query":GROUPS[group][0], "expectedVisual":GROUPS[group][0],
-             "visualGroup":group,"time_of_day":GROUPS[group][1],
+             "quality":quality,"changes":asset["changes"]+" Cohesive documentary color grading applied.",
+             "query":expected, "expectedVisual":expected,
+             "visualGroup":group,"time_of_day":time_of_day,
              "label":old["label"],"start":old["start"],"caption":"off",
              "camera":("pan" if i%3==0 else ("push" if i%3==1 else "pull")),
              "shot":("wide" if i%3==0 else ("medium" if i%3==1 else "close"))}
