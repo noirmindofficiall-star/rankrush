@@ -111,7 +111,7 @@ class LocalDirector:
         return self.tokenizer.decode(result[0][encoded["input_ids"].shape[1]:],skip_special_tokens=True)
 
 def clean_row(row, part, niche):
-    if type(row.get("id")) is not int or row["id"]!=part["id"]:
+    if str(row.get("id"))!=str(part["id"]):
         raise ValueError("Model changed scene order")
     def required(key,maximum):
         value=row.get(key)
@@ -215,6 +215,12 @@ def plan(intake, settings, director):
                 output=parse_json_array(director(prompt if retry==0 else prompt+"\nCorrect this validation error: "+failure+"\nReturn exactly the requested IDs, every required field, and concrete English search phrases."))
                 if len(output)!=len(group):
                     raise ValueError("Planner omitted scenes")
+                ids = [str(row.get("id", "")) for row in output]
+                expected_ids = [str(part["id"]) for part in group]
+                if set(ids) == set(expected_ids):
+                    output = sorted(output, key=lambda row: int(row["id"]))
+                elif ids in ([str(i) for i in range(len(group))], [str(i+1) for i in range(len(group))]):
+                    output = [{**row, "id": part["id"]} for row,part in zip(output,group)]
                 rows=[clean_row(row,part,niche) for row,part in zip(output,group)]
                 planned.extend(rows)
                 (intake/"plan-progress.json").write_text(json.dumps({"scenes":planned,"total":len(parts)},ensure_ascii=False,indent=2),encoding="utf-8")
