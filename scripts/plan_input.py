@@ -227,9 +227,18 @@ def plan(intake, settings, director):
                 f"Current narration: {part['text']}\n"
                 "JSON object:"
             )
-            for retry in range(2):
+            for retry in range(3):
                 try:
-                    raw=director(prompt if retry==0 else prompt+"\nInclude query and expected_visual in the JSON object.")
+                    if retry==2:
+                        request=(
+                            "Describe exactly one concrete empty documentary photograph for this narration. "
+                            "Use English. Output only JSON with query and expected_visual. No creature or injury shown. "
+                            f"Narration: {part['text']}\nNearby context: {context}\n"
+                            'JSON: {"query":"...","expected_visual":"..."}'
+                        )
+                    else:
+                        request=prompt if retry==0 else prompt+"\nInclude query and expected_visual in the JSON object."
+                    raw=director(request)
                     decoder=json.JSONDecoder()
                     row=None
                     for index,char in enumerate(raw):
@@ -250,7 +259,7 @@ def plan(intake, settings, director):
                     break
                 except ValueError as error:
                     print(f"Scene {part['id']} attempt {retry+1}: {error}",flush=True)
-                    if retry:
+                    if retry==2:
                         raise RuntimeError(f"Planning failed at scene {part['id']}: {error}") from error
     else:
         planned=[]
