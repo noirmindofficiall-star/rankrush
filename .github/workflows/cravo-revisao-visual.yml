@@ -1,0 +1,46 @@
+name: RankRush - Cravo Lele revisao visual
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cravo-revisao-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover_audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-lele-complete
+          run-id: 46595380749
+          github-token: ${{ github.token }}
+          path: original
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-lele-revisado
+          run-id: 46605027279
+          github-token: ${{ github.token }}
+          path: out
+      - name: Restore complete original audio without rendering again
+        run: |
+          mv out/video.mp4 revised.mp4
+          ffmpeg -v error -y -i revised.mp4 -i original/video.mp4 -map 0:v:0 -map 1:a:0 -c copy -movflags +faststart out/video.mp4
+          ffmpeg -v error -i out/video.mp4 -map 0:a:0 -c copy -f hash -hash sha256 out/revised-audio-hash.txt
+          ffmpeg -v error -i original/video.mp4 -map 0:a:0 -c copy -f hash -hash sha256 out/original-audio-hash.txt
+          diff out/revised-audio-hash.txt out/original-audio-hash.txt
+          ffmpeg -v error -i revised.mp4 -map 0:v:0 -c copy -f hash -hash sha256 original-visual-hash.txt
+          ffmpeg -v error -i out/video.mp4 -map 0:v:0 -c copy -f hash -hash sha256 out/revised-visual-hash.txt
+          diff original-visual-hash.txt out/revised-visual-hash.txt
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate,nb_frames,duration:format=duration -of json out/video.mp4 > out/probe.json
+          python3 -c 'import json; q=json.load(open("out/quality-report.json")); assert q["sceneCount"]==58 and not q["criticalIssues"] and not q["blackIntervals"],q; assert len(json.load(open("out/narration-report.json"))["script"].split())==841; p=json.load(open("out/probe.json")); assert p["streams"][0]["nb_frames"]=="7197" and p["streams"][1]["nb_frames"]=="11248",p'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cravo-lele-revisado-final
+          path: out/
+          retention-days: 7
