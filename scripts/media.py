@@ -298,7 +298,7 @@ def reuse_compatible_image(scene, stem, candidates):
     best = None
     seen = set()
     for item in eligible:
-        identity = item.get("source", item["file"])
+        identity = (item.get("reusedMedia") or item["file"]) if item.get("aiGenerated") else item.get("source", item["file"])
         if identity in seen:
             continue
         seen.add(identity)
