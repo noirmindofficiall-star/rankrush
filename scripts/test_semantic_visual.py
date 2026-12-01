@@ -56,6 +56,14 @@ def main():
             assert selected["source"] == str(astronaut), selected
             assert selected["quality"]["semanticSimilarity"] >= MIN_SIMILARITY
             print("Actual selection rejected the misleading cat candidate and chose the astronaut.")
+            reused = media.reuse_compatible_image(scene, directory / "reused", [selected])
+            assert reused and reused["source"] == selected["source"] and reused["file"] != selected["file"]
+            assert (Path("public") / reused["file"]).is_file()
+            unrelated = {"expected_visual": descriptions[1]}
+            assert media.reuse_compatible_image(unrelated, directory / "unrelated", [selected]) is None
+            assert media.reuse_compatible_image({**scene, "time_of_day": "night"}, directory / "night",
+                                                [{**selected, "time_of_day": "day"}]) is None
+            print("Reuse preserves provenance and rejects unrelated imagery and incompatible time.")
             planned = {**scene, "query": "no matching stock visual",
                        "generation_prompt": "Photo of an astronaut in a space suit"}
             def fixture_generate(config, stem):

@@ -180,7 +180,7 @@ mídia serão acrescentadas nas etapas seguintes. O plano não é um MP4.
 O áudio importado mantém sua voz e a ordem das palavras; o roteiro escrito usa
 a voz escolhida e sua duração natural. A verificação de imagens usa CLIP em CPU.
 Se nenhuma mídia licenciada for compatível, tenta uma busca alternativa e pode
-gerar uma reconstrução em SD1.5 LCM, com até quatro tentativas por episódio.
+gerar uma reconstrução em SD1.5 LCM, com até quatro tentativas por episódio curto. Documentários longos podem usar até 16 tentativas, conforme a quantidade de cenas e os recursos disponíveis. Uma imagem anterior pode ser reutilizada quando passar novamente na validação visual do novo trecho.
 O IP-Adapter pode reutilizar uma referência de cenário recorrente, com créditos
 registrados. Os modelos trabalham no runner padrão e não exigem API paga.
 Imagens geradas são identificadas como ilustrações nos créditos. Examine o
