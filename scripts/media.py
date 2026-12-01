@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import math
 import subprocess
 import time
 import urllib.parse
@@ -272,7 +274,55 @@ def visual_description(scene):
             description += ", " + time_of_day + " lighting"
     return description
 
-def select_media(scene, stem, used, fingerprints=None, generation_budget=None, retry=True, reference_groups=None):
+def reuse_compatible_image(scene, stem, candidates):
+    """Reuse a previously cleared still only after checking this scene's description."""
+    expected = visual_description(scene)
+    if not expected or scene.get("media_kind") == "video":
+        return None
+    from semantic_visual import review, accepted
+    group = scene.get("visual_group")
+    time_of_day = scene.get("time_of_day", "unspecified")
+    eligible = []
+    for item in reversed(candidates):
+        if item.get("kind") != "image" or not item.get("file") or not item.get("quality"):
+            continue
+        if item.get("custom") or not item.get("license"):
+            continue
+        prior_time = item.get("time_of_day", "unspecified")
+        if time_of_day != "unspecified" and prior_time not in ("unspecified", time_of_day):
+            continue
+        if time_of_day == "night" and item["quality"].get("brightness", 0) > 155:
+            continue
+        eligible.append(item)
+    eligible.sort(key=lambda item: item.get("visualGroup") == group, reverse=True)
+    best = None
+    seen = set()
+    for item in eligible:
+        identity = item.get("source", item["file"])
+        if identity in seen:
+            continue
+        seen.add(identity)
+        if len(seen) > 8:
+            break
+        source = Path("public") / item["file"]
+        if not source.is_file():
+            continue
+        score, details = review(source, "image", expected)
+        if accepted(score, details) and (best is None or score > best[0]):
+            best = (score, details, item, source)
+    if best is None:
+        return None
+    score, details, item, source = best
+    target = stem.with_name(stem.name + "-reused").with_suffix(source.suffix)
+    shutil.copyfile(source, target)
+    quality = {**item["quality"], "semanticSimilarity": round(score,4),
+               "semanticDetails": {key:round(value,4) for key,value in details.items()}}
+    return {**item, "file": str(target.relative_to("public")), "quality": quality,
+            "reusedMedia": source.name,
+            "replacementReason": "Previously verified image passed relevance check for this scene",
+            "changes": item["changes"] + " Reused in a separately validated scene."}
+
+def select_media(scene, stem, used, fingerprints=None, generation_budget=None, retry=True, reference_groups=None, accepted_media=None):
     fingerprints = fingerprints if fingerprints is not None else set()
     expected = visual_description(scene)
     rejected_semantic = 0
@@ -388,6 +438,10 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
                 alternate["replacementQuery"] = alternative
                 return alternate
             rejected_semantic += alternate.get("semanticRejectedCount", 0)
+    if expected and accepted_media and not scene.get("ai_prompt"):
+        reused = reuse_compatible_image(scene, stem, accepted_media)
+        if reused:
+            return reused
     if scene.get("ai_prompt") and scene.get("ai_mode") == "fallback":
         generated = try_generate(scene, stem)
         if generated:
@@ -448,13 +502,15 @@ def main():
     results = []
     used = set()
     fingerprints = set()
-    generation_budget = [max(0, 4 - sum(bool(scene.get("ai_prompt")) for scene in scenes))]
+    documentary = any("sound" in scene for scene in scenes)
+    maximum = min(16, max(4, math.ceil(len(scenes)/4))) if documentary else 4
+    generation_budget = [max(0, maximum - sum(bool(scene.get("ai_prompt")) for scene in scenes))]
     reference_groups = {}
     for index, scene in enumerate(scenes):
         start = scene.get("visualStartWord", scene["startWord"]) if "startWord" in scene else starts[scene["sentence"]]
         scene["documentary"] = "sound" in scene
         media = select_media(scene, directory / f"scene-{index}", used, fingerprints, generation_budget,
-                             reference_groups=reference_groups)
+                             reference_groups=reference_groups, accepted_media=results if documentary else None)
         group = scene.get("visual_group")
         if group and media["kind"] == "image" and media.get("file") and (media.get("aiGenerated") or media.get("license") in {"Public domain", "CC0", "CC0 1.0"}):
             reference_groups.setdefault(group, media)
