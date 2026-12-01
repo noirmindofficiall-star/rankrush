@@ -8,10 +8,36 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: cravo-lele-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  plan:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Import authorized source and divide its seven blocks
+        run: |
+          python scripts/intake.py --source inputs/cravo-lele-roteiro.txt --kind script --language pt --brief inputs/cravo-lele-direcao-visual.txt --repository-inputs-only
+          python scripts/plan_sections.py split
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cravo-source
+          path: |
+            out/intake/
+            out/blocks/
+          retention-days: 7
+  plan:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        block: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -21,20 +47,50 @@ jobs:
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install 'transformers>=4.48,<5' 'accelerate>=1.2,<2' safetensors
-      - name: Import and plan the supplied full script
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-source
+          path: out
+      - name: Plan block in parallel
+        env:
+          BLOCK: ${{ matrix.block }}
         run: |
-          python scripts/intake.py --source inputs/cravo-lele-roteiro.txt --kind script --language pt --brief inputs/cravo-lele-direcao-visual.txt --repository-inputs-only
-          python scripts/plan_input.py --theme "A Lenda do Cravo Lelê" --niche terror_misterios --language pt --country Brasil --format 16:9 --caption-mode off
-          python -c 'import json; p=json.load(open("out/intake/scene-plan.json")); assert p["preservedWords"] and p["originalWordCount"]==841, p'
+          python scripts/plan_input.py --intake "out/blocks/$BLOCK" --output "out/blocks/$BLOCK" --theme "A Lenda do Cravo Lelê" --niche terror_misterios --language pt --country Brasil --format 16:9 --caption-mode off
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: cravo-lele-plan
-          path: out/intake/
+          name: cravo-plan-${{ matrix.block }}
+          path: out/blocks/${{ matrix.block }}/
           if-no-files-found: warn
           retention-days: 7
-  render:
+  combine:
     needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-source
+          path: out
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: cravo-plan-*
+          path: out/plans
+          merge-multiple: false
+      - name: Join every block and verify original words
+        run: |
+          python scripts/plan_sections.py combine
+          python -c 'import json; p=json.load(open("out/intake/scene-plan.json")); assert p["preservedWords"] and p["originalWordCount"]==841, p'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cravo-lele-plan
+          path: out/intake/
+          retention-days: 7
+  render:
+    needs: combine
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
