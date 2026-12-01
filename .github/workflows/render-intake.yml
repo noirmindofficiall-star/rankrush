@@ -63,8 +63,21 @@ jobs:
         run: |
           test -f out/intake/planned-episode.json
           python scripts/episode.py --file out/intake/planned-episode.json --intake out/intake --natural-duration
+      - name: Review imported media before render
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          OMP_NUM_THREADS: '2'
+          MKL_NUM_THREADS: '2'
+        run: |
+          if python -m pip install 'transformers>=4.57,<5' 'scenedetect==0.6.7'; then
+            python scripts/editorial_gate.py --props out/props.json --output out/editorial-report.json
+          else
+            python -c 'import json; from pathlib import Path; Path("out/editorial-report.json").write_text(json.dumps({"status":"unavailable","warnings":["Editorial model dependencies unavailable"]}))'
+          fi
+      - name: Render imported timeline and review
+        run: |
           npx tsc --noEmit
-          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json
+          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json --timeout=120000
           ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of json out/video.mp4 > out/probe.json
           python scripts/finish.py
       - uses: actions/upload-artifact@v6
@@ -87,6 +100,7 @@ jobs:
             out/probe.json
             out/thumbnail.jpg
             out/quality-report.json
+            out/editorial-report.json
           if-no-files-found: warn
           retention-days: 7
       - name: Verify imported video

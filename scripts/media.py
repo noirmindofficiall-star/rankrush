@@ -283,10 +283,16 @@ def reuse_compatible_image(scene, stem, candidates):
     group = scene.get("visual_group")
     time_of_day = scene.get("time_of_day", "unspecified")
     eligible = []
+    def reuse_identity(item):
+        return item.get("quality", {}).get("fingerprint") or item.get("source") or item.get("file")
+    recent = {reuse_identity(item) for item in candidates[-3:]}
     for item in reversed(candidates):
         if item.get("kind") != "image" or not item.get("file") or not item.get("quality"):
             continue
         if item.get("custom") or not item.get("license"):
+            continue
+        if scene.get("documentary") and (reuse_identity(item) in recent or
+                sum(reuse_identity(previous) == reuse_identity(item) for previous in candidates) >= 2):
             continue
         prior_time = item.get("time_of_day", "unspecified")
         if time_of_day != "unspecified" and prior_time not in ("unspecified", time_of_day):
@@ -438,10 +444,6 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
                 alternate["replacementQuery"] = alternative
                 return alternate
             rejected_semantic += alternate.get("semanticRejectedCount", 0)
-    if expected and accepted_media and not scene.get("ai_prompt"):
-        reused = reuse_compatible_image(scene, stem, accepted_media)
-        if reused:
-            return reused
     if scene.get("ai_prompt") and scene.get("ai_mode") == "fallback":
         generated = try_generate(scene, stem)
         if generated:
@@ -485,6 +487,10 @@ def select_media(scene, stem, used, fingerprints=None, generation_budget=None, r
             scene["aiGenerationFailed"] = "VisualMismatch"
         else:
             scene["aiGenerationFailed"] = generation_scene.get("aiGenerationFailed", "GenerationUnavailable")
+    if expected and accepted_media and not scene.get("ai_prompt"):
+        reused = reuse_compatible_image(scene, stem, accepted_media)
+        if reused:
+            return reused
     return {"provider": "RankRush", "kind": "fallback", "title": scene["query"],
         "reason": "No media passed visual-textual validation" if rejected_semantic else "No verified licensed media found",
         "semanticRejectedCount": rejected_semantic}

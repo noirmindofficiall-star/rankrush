@@ -103,9 +103,14 @@ def review(props, episode):
         planned_black = any(scene["kind"] == "black" and interval["start"] >= scene["start"]-.2 and interval["end"] <= (scenes[i+1]["start"] if i+1<len(scenes) else duration)+.2 for i,scene in enumerate(scenes))
         if not planned_black:
             warnings.append(f"Unplanned black interval {interval['start']:.1f}–{interval['end']:.1f} seconds")
+    editorial_path = OUT / "editorial-report.json"
+    editorial = json.loads(editorial_path.read_text()) if editorial_path.is_file() else None
+    if editorial:
+        warnings.extend(editorial.get("warnings", []))
     report = {"previewOnly": episode.get("previewOnly",False), "blackIntervals": intervals, "durationSeconds": duration, "expectedSeconds": episode["duration"], "audioLUFS": mix["output_i"],
               "truePeakDb": mix["output_tp"], "sceneCount": len(scenes), "warnings": warnings,
               "criticalIssues": critical, "semanticCheckedScenes": semantic_checked,
+              "editorialReview": editorial.get("status") if editorial else "not_run",
               "status": "needs_review" if critical or warnings else "technical_checks_passed",
               "note": "Visual relevance, subtitle layout and intentional black frames require human review."}
     (OUT/"quality-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
