@@ -161,11 +161,22 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.PIXABAY_API_KEY || '' }}
         run: python scripts/episode.py
+      - name: Review editorial media before render
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          OMP_NUM_THREADS: '2'
+          MKL_NUM_THREADS: '2'
+        run: |
+          if python -m pip install torchvision --index-url https://download.pytorch.org/whl/cpu && python -m pip install 'transformers>=4.57,<5' 'scenedetect==0.6.7'; then
+            python scripts/editorial_gate.py --props out/props.json --output out/editorial-report.json
+          else
+            python -c 'import json; from pathlib import Path; Path("out/editorial-report.json").write_text(json.dumps({"status":"unavailable","warnings":["Editorial model dependencies unavailable"]}))'
+          fi
       - name: Check TypeScript and render
         run: |
           npx tsc --noEmit
           SCALE=$(python -c 'import json; print("0.5" if json.load(open("out/episode.json")).get("previewOnly") else "1")')
-          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json --scale="$SCALE"
+          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json --scale="$SCALE" --timeout=120000
           ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of json out/video.mp4 > out/probe.json
           python -c 'import json; p=json.load(open("out/probe.json")); e=json.load(open("out/episode.json")); w,h=(1080,1920) if e["format"]=="9:16" else (1920,1080); w,h=(w//2,h//2) if e.get("previewOnly") else (w,h); assert any(s["codec_type"]=="audio" for s in p["streams"]); assert any(s["codec_type"]=="video" and s["width"]==w and s["height"]==h and s["r_frame_rate"]=="30/1" for s in p["streams"]); assert abs(float(p["format"]["duration"])-e["duration"])<=1, p'
       - name: Verify mastered mix
@@ -193,6 +204,7 @@ jobs:
             out/probe.json
             out/thumbnail.jpg
             out/quality-report.json
+            out/editorial-report.json
           if-no-files-found: error
           retention-days: 7
       - name: Check generated media provenance
