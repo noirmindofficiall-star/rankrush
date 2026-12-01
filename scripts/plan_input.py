@@ -107,7 +107,7 @@ class LocalDirector:
         text=self.tokenizer.apply_chat_template(messages,tokenize=False,add_generation_prompt=True)
         encoded=self.tokenizer(text,return_tensors="pt")
         with self.torch.inference_mode():
-            result=self.model.generate(**encoded,max_new_tokens=720,do_sample=False,pad_token_id=self.tokenizer.eos_token_id)
+            result=self.model.generate(**encoded,max_new_tokens=360,do_sample=False,pad_token_id=self.tokenizer.eos_token_id)
         return self.tokenizer.decode(result[0][encoded["input_ids"].shape[1]:],skip_special_tokens=True)
 
 def clean_row(row, part, niche):
@@ -203,34 +203,55 @@ def plan(intake, settings, director):
                 section_ends.append(total)
     parts=chunks(text,times,100 if niche=="terror_misterios" else 30,section_ends=section_ends)
     planned=[]
-    for offset in range(0,len(parts),2):
-        group=parts[offset:offset+2]
-        context = " ".join(part["text"] for part in parts[max(0,offset-2):offset+4])
-        prompt=prompt_for(group,context,brief,settings["theme"],settings["language"],niche)
-        if planned:
-            groups=list(dict.fromkeys(row["visual_group"] for row in planned))
-            prompt+="\nExisting visual groups (reuse exact group names for recurring settings): "+json.dumps(groups,ensure_ascii=False)
+    checkpoint=intake/"plan-progress.json"
+    if checkpoint.is_file():
+        saved=json.loads(checkpoint.read_text(encoding="utf-8"))
+        rows=saved.get("scenes",[])
+        if saved.get("total")!=len(parts) or len(rows)>len(parts) or any(row.get("narration")!=part["text"] for row,part in zip(rows,parts)):
+            raise ValueError("Checkpoint does not match the source")
+        planned=list(rows)
+        print(f"Resumed {len(planned)}/{len(parts)} scenes",flush=True)
+    while len(planned)<len(parts):
+        offset=len(planned)
+        group=parts[offset:offset+1]
+        part=group[0]
+        context=" ".join(p["text"] for p in parts[max(0,offset-1):offset+2])
+        prompt=(
+            "Return exactly one JSON object describing the visual for the specified narration. "
+            "Use English concrete search words and a visible photographic description. "
+            "No graphic harm; respect the supplied visual direction. "
+            'Example: {"query":"Brazilian rural farmhouse wooden gate","expected_visual":"Empty farmhouse with wooden gate",'
+            '"visual_group":"farmhouse","location":"Brazil","time_of_day":"dusk","shot":"wide","beat":"explanation","sound":"wind"}\n'
+            f"Theme: {settings['theme']}; context: {context}\n"
+            f"Visual direction: {relevant_brief(brief,group)[:1400]}\n"
+            f"Current narration: {part['text']}\n"
+            "JSON object:"
+        )
         for retry in range(2):
             try:
-                output=parse_json_array(director(prompt if retry==0 else prompt+"\nCorrect this validation error: "+failure+"\nReturn exactly the requested IDs, every required field, and concrete English search phrases."))
-                if len(output)!=len(group):
-                    raise ValueError("Planner omitted scenes")
-                ids = [str(row.get("id", "")) for row in output]
-                expected_ids = [str(part["id"]) for part in group]
-                if set(ids) == set(expected_ids):
-                    output = sorted(output, key=lambda row: int(row["id"]))
-                elif ids in ([str(i) for i in range(len(group))], [str(i+1) for i in range(len(group))]):
-                    output = [{**row, "id": part["id"]} for row,part in zip(output,group)]
-                rows=[clean_row(row,part,niche) for row,part in zip(output,group)]
-                planned.extend(rows)
-                (intake/"plan-progress.json").write_text(json.dumps({"scenes":planned,"total":len(parts)},ensure_ascii=False,indent=2),encoding="utf-8")
-                print(f"Planned {len(planned)}/{len(parts)} scenes", flush=True)
+                raw=director(prompt if retry==0 else prompt+"\nInclude query and expected_visual in the JSON object.")
+                decoder=json.JSONDecoder()
+                row=None
+                for index,char in enumerate(raw):
+                    if char!="{":
+                        continue
+                    try:
+                        candidate,_=decoder.raw_decode(raw[index:])
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(candidate,dict) and (candidate.get("query") or candidate.get("expected_visual")):
+                        row=candidate
+                        break
+                if row is None:
+                    raise ValueError("No visual JSON object")
+                planned.append(clean_row({**row,"id":part["id"]},part,niche))
+                checkpoint.write_text(json.dumps({"scenes":planned,"total":len(parts)},ensure_ascii=False,indent=2),encoding="utf-8")
+                print(f"Planned {len(planned)}/{len(parts)} scenes",flush=True)
                 break
             except ValueError as error:
-                failure=str(error)
-                print(f"Scene {group[0]['id']} attempt {retry+1}: {failure}", flush=True)
+                print(f"Scene {part['id']} attempt {retry+1}: {error}",flush=True)
                 if retry:
-                    raise RuntimeError(f"Planning failed at scene {group[0]['id']}: {error}") from error
+                    raise RuntimeError(f"Planning failed at scene {part['id']}: {error}") from error
     if " ".join(row["narration"] for row in planned)!=" ".join(text.split()):
         raise RuntimeError("Chronological narration integrity failed")
     sources=[]
