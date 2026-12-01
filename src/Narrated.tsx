@@ -104,8 +104,8 @@ export const Narrated: React.FC<NarrationProps> = ({
         const framing = scene.shot === "close" ? 1.1 : scene.shot === "detail" ? 1.17 : 1;
         const zoom = framing * (scene.still || motion === "still" ? 1 : motion === "pull" ? 1+style.zoom*(1-progress) : motion === "pan" ? 1.12 : motion === "depth" ? 1.13+progress*.05 : 1+style.zoom*progress);
         const move = motion === "pan" && !scene.still ? (progress-.5)*width*.04 : motion === "depth" && !scene.still ? (progress-.5)*width*(scene.depthStrength ?? .02) : 0;
-        const baseFilter = documentary ? "saturate(.48) sepia(.23) brightness(.79) contrast(.94) blur(.38px)" : niche === "luxo" ? "saturate(.8) contrast(1.1) sepia(.08)" : niche === "historia" ? "saturate(.77) sepia(.12)" : "contrast(1.02) saturate(1.04)";
-        const contextualGrade = scene.time_of_day === "night" ? "saturate(.88) brightness(.96)" : scene.time_of_day === "dusk" || scene.time_of_day === "dawn" ? "sepia(.07) saturate(.94)" : "";
+        const baseFilter = documentary ? "saturate(.79) sepia(.08) brightness(.96) contrast(1.04)" : niche === "luxo" ? "saturate(.8) contrast(1.1) sepia(.08)" : niche === "historia" ? "saturate(.77) sepia(.12)" : "contrast(1.02) saturate(1.04)";
+        const contextualGrade = scene.time_of_day === "night" ? "saturate(.94) brightness(.94)" : scene.time_of_day === "dusk" || scene.time_of_day === "dawn" ? "sepia(.07) saturate(.94)" : "";
         const filter = `${baseFilter} ${contextualGrade}`.trim();
         const transition = scene.transition ?? (documentary ? "cut" : "fade");
         const entrance = interpolate(local, [0, 10], [0, 1], {extrapolateRight: "clamp"});
@@ -130,8 +130,8 @@ export const Narrated: React.FC<NarrationProps> = ({
               )}
               {!documentary && <AbsoluteFill style={{background: "linear-gradient(180deg, rgba(0,0,0,.66) 0%, rgba(0,0,0,.10) 25%, transparent 45%, rgba(0,0,0,.45) 78%, rgba(0,0,0,.17) 100%)"}} />}
               {documentary && scene.kind !== "black" && <>
-                <AbsoluteFill style={{background: "radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.52) 100%)"}} />
-                <svg width="100%" height="100%" style={{position:"absolute", inset:0, opacity:.075, mixBlendMode:"soft-light"}}><filter id={`grain-${index}`}><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves={3} seed={Math.floor(local / 3) % 50}/></filter><rect width="100%" height="100%" filter={`url(#grain-${index})`}/></svg>
+                <AbsoluteFill style={{background: "radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.29) 100%)"}} />
+                <svg width="100%" height="100%" style={{position:"absolute", inset:0, opacity:.035, mixBlendMode:"soft-light"}}><filter id={`grain-${index}`}><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves={3} seed={Math.floor(local / 3) % 50}/></filter><rect width="100%" height="100%" filter={`url(#grain-${index})`}/></svg>
               </>}
               {scene.overlay && <AbsoluteFill style={{alignItems:"center", justifyContent:"center", padding:margin, textAlign:"center", fontSize:wide ? 58 : 48, color:style.accent, textShadow:"0 2px 8px black", opacity:entrance}}>{scene.overlay}</AbsoluteFill>}
               {index > 0 && transition !== "cut" && local < 9 && <AbsoluteFill style={{backgroundColor:transition === "flash" ? "#fff" : style.shade, opacity:transition === "wipe" ? 1 : interpolate(local,[0,9],[transition === "flash" ? .45 : .8,0]), transform:transition === "wipe" ? `translateX(${local/9*100}%)` : undefined}} />}
