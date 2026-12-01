@@ -15,10 +15,10 @@ REFERENCE = Path("reference")
 SHOTS = [
     (0, "Confissão", None, "black", "still", "A história que não existe na internet", "silence"),
     (4.54, "Busca", "Old books placed on an old wooden office table.jpg", "image", "pan", "", "room"),
-    (9.8, "Arquivos", "Old-fashioned clock on an open book closeup.jpg", "image", "push", "", "room"),
+    (9.8, "Arquivos", None, "black", "still", "Nada.", "silence"),
     (15.06, "Procedência", "2020 Foto do dia.jpg", "image", "pull", "Relato oral • interior de Alagoas", "wind"),
     (19.42, "Quase meia-noite", "Old alarm clock on the bookshelf - 50233824038.jpg", "image", "push", "", "wood"),
-    (23.72, "Depois da meia-noite", "Night,clouds,moon and the trees.jpg", "image", "pan", "", "crickets"),
+    (23.72, "Depois da meia-noite", "Purple night sky.jpg", "image", "pan", "", "crickets"),
     (27.32, "Aviso", None, "black", "still", "", "silence"),
 ]
 
