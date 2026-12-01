@@ -1,0 +1,173 @@
+name: RankRush - Teste completo Cravo Lele
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'inputs/cravo-lele-*.txt'
+      - '.github/workflows/test-cravo-lele.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cravo-lele-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-source
+          run-id: 46592397088
+          github-token: ${{ github.token }}
+          path: out
+      - name: Verify the previously prepared source
+        run: |
+          python -c 'from pathlib import Path; assert len(Path("out/intake/source-text.txt").read_text().split())==841'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cravo-source
+          path: |
+            out/intake/
+            out/blocks/
+          retention-days: 7
+  plan:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        block: [4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install CPU planning dependencies
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install 'transformers>=4.48,<5' 'accelerate>=1.2,<2' safetensors
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-source
+          path: out
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-plan-${{ matrix.block }}
+          run-id: 46592397088
+          github-token: ${{ github.token }}
+          path: out/recovered
+      - name: Recover validated checkpoint
+        env:
+          BLOCK: ${{ matrix.block }}
+        run: |
+          if test -f out/recovered/plan-progress.json; then cp out/recovered/plan-progress.json "out/blocks/$BLOCK/plan-progress.json"; fi
+      - name: Plan block in parallel
+        env:
+          BLOCK: ${{ matrix.block }}
+        run: |
+          python scripts/plan_input.py --intake "out/blocks/$BLOCK" --output "out/blocks/$BLOCK" --theme "A Lenda do Cravo Lelê" --niche terror_misterios --language pt --country Brasil --format 16:9 --caption-mode off
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: cravo-plan-${{ matrix.block }}
+          path: out/blocks/${{ matrix.block }}/
+          if-no-files-found: warn
+          retention-days: 7
+  combine:
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-source
+          path: out
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: cravo-plan-*
+          run-id: 46592397088
+          github-token: ${{ github.token }}
+          path: out/plans
+          merge-multiple: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-plan-4
+          path: out/plans/cravo-plan-4
+      - name: Join every block and verify original words
+        run: |
+          python scripts/plan_sections.py combine
+          python -c 'import json; p=json.load(open("out/intake/scene-plan.json")); assert p["preservedWords"] and p["originalWordCount"]==841, p'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cravo-lele-plan
+          path: out/intake/
+          retention-days: 7
+  render:
+    needs: combine
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install render dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-voice.txt -r requirements-visual.txt -r requirements-generation.txt
+          npm install
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-lele-plan
+          path: out/intake
+      - name: Prepare complete episode using local voice
+        env:
+          RR_TTS_PROVIDER: kokoro
+        run: python -u scripts/episode.py --file out/intake/planned-episode.json --intake out/intake --natural-duration
+      - name: Render and inspect complete MP4
+        run: |
+          npx tsc --noEmit
+          npx remotion render src/index.ts Narrated out/video.mp4 --props=out/props.json --timeout=120000
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of json out/video.mp4 > out/probe.json
+          python scripts/finish.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: cravo-lele-complete
+          path: |
+            out/video.mp4
+            out/intake/scene-plan.json
+            out/storyboard.json
+            out/storyboard.jpg
+            out/sound-cues.json
+            out/publication.txt
+            out/publication.json
+            out/media-credits.json
+            out/media-credits.txt
+            out/audio-credits.txt
+            out/mix-report.json
+            out/narration-report.json
+            out/probe.json
+            out/thumbnail.jpg
+            out/quality-report.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Verify technical quality
+        run: |
+          python -c 'import json; q=json.load(open("out/quality-report.json")); p=json.load(open("out/probe.json")); n=json.load(open("out/narration-report.json")); s=open("out/intake/source-text.txt").read(); assert " ".join(s.split())==" ".join(n["script"].split()); assert any(v["codec_type"]=="video" and v["width"]==1920 and v["height"]==1080 for v in p["streams"]); assert any(v["codec_type"]=="audio" for v in p["streams"]); assert not q["criticalIssues"],q'

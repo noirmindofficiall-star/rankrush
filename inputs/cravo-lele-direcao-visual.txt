@@ -1,0 +1,198 @@
+A regra número um desse vídeo é contraintuitiva: você vai mostrar tudo, menos a criatura. E
+tem dado que sustenta isso — o maior outlier recente do nicho em português é LOBISOMEM: o
+terror que sempre esteve presente na humanidade >100x (246 mil views, 9,2x a média do
+canal, num canal de 1.640 inscritos) e o formato dele é documentário sóbrio, não susto.
+Enquanto isso, um canal de 2.580 inscritos fez 3,1x a média com relato rural narrado (
+HISTORIAS ASSUSTADORAS DE TERROR DA ROÇA RELATOS REAIS
+
+｜ EP 2677,2x ). Os dois
+
+vencedores têm em comum: imagem parada, atmosfera real, zero monstro na tela.
+
+🎨
+
+O sistema visual (decore isso)
+
+Elemento
+
+Especificação
+
+Paleta
+
+Verde-musgo, marrom-terra, preto. Nada de vermelho sangue.
+
+Grade
+
+Dessaturado + leve puxada para o quente (interior de Alagoas é quente)
+
+Textura
+
+Grão de filme por cima de tudo, sempre. Uniformiza fontes diferentes.
+
+Vinheta
+
+Suave nas bordas, constante. Cria sensação de "estreito".
+
+Movimento
+
+Zoom/pan lento (Ken Burns) em TODA imagem parada
+
+Nitidez
+
+Reduza levemente. Nitidez alta grita "banco de imagens".
+
+🎥
+
+O cardápio de imagens
+
+São 5 categorias. Você não precisa de mais que isso.
+1. Lugar vazio (a base, ~60% das imagens) — estrada de terra, curral vazio, porteira, casa de
+taipa, janela com cortina. Sempre sem gente. É onde o espectador coloca o próprio medo.
+2. Natureza noturna (~15%) — mato ao vento, lua por trás de árvore, cerca de arame, grilos.
+Use no Bloco 2 (o barulho no mato).
+3. Objeto com significado (~10%) — lamparina, espelho, pote de barro, foto de família
+desfocada, cadeira vazia. Um objeto por beat narrativo.
+4. Documento / arquivo (~10%) — recorte de jornal, mapa do interior de Alagoas, página de
+livro. É o que constrói autoridade e o que separa você de canal de creepypasta.
+5. Tela preta (~5%) — e aqui é onde a maioria erra. Tela preta não é falha de edição; é o
+instrumento mais forte que você tem. Use em 3 momentos: antes da frase da porta aberta,
+
+antes de "de dentro da casa", e nos 3 segundos depois das cinco irmãs.
+
+⚠️ Nunca use: fantasma de banco de imagens, vulto branco, capa preta, CGI de demônio, olho
+
+vermelho. Uma imagem dessas destrói os 7 minutos anteriores e faz o vídeo parecer genérico.
+
+⏱️
+
+Ritmo de corte por bloco
+
+Terror narrado respira mais devagar que o resto do YouTube. Não corte a cada 2 segundos.
+Bloco
+
+Ritmo
+
+Hook (0:00–
+
+4–5s por
+
+0:25)
+
+imagem
+
+Bloco 1
+(procedência)
+Bloco 2 (a
+fazenda)
+Bloco 3 (a
+cantiga)
+
+Imagens
+
+4–5
+
+6–8s
+
+8–10
+
+7–9s
+
+9–12
+
+Comece com preto + texto aparecendo,
+não com imagem bonita
+Mais estático. É confissão, não ação.
+Ritmo lento de propósito, para o susto ter
+contraste
+Acelera aqui. Cada "Cravo Lelê" pode trazer
+
+4–6s
+
+14–18
+
+um novo enquadramento da mesma casa,
+mais fechado
+
+Bloco 4 (a
+
+3–4s +
+
+porta)
+
+pretos
+
+Bloco 5 (o pai)
+
+8–10s
+
+5–6
+
+Fechamento
+
+8–12s
+
+5–6
+
+🔤
+
+Observação
+
+8–10
+
+Mais rápido de todos. Intercale preto.
+Quase travado. Corte seco para preto no
+fim.
+Volte ao estático. Silêncio visual prepara o
+CTA.
+
+Texto na tela — só 4 usos, nunca mais
+
+1. Cartão de fonte no Bloco 1: "Relato: r/conversas — 2026" e a cada 3 minutos repita
+discretamente no canto. Isso é proteção e credibilidade.
+2. A pergunta da criatura, em caixa alta, quando ela fala:
+DE QUEM É ESSA MENINA QUE TÁ AQUI? — só essa, uma vez. Se repetir, vira legenda e
+
+perde força.
+3. Mapa no Bloco 1, com "Interior de Alagoas" aparecendo em zoom.
+
+4. Contador de animais no Bloco 3, no canto: 1 vaca · 2 cavalo · 3 ... — é um recurso
+de retenção barato e brutalmente eficaz, porque dá ao espectador algo para acompanhar.
+Nada de legenda palavra-por-palavra em vídeo de terror. Mata a atmosfera.
+
+📦
+
+Onde pegar as imagens (de graça)
+
+Wikimedia Commons / Internet Archive — foto antiga de interior nordestino, domínio
+público, cara de documento real. Prioridade aqui.
+Pexels / Pixabay — só para paisagem e natureza. Evite as categorias "halloween" e "horror".
+Hemeroteca Digital — recorte de jornal real como cartão de fonte. É o seu diferencial de
+autoridade.
+Foto sua ou de celular — se puder, uma foto de estrada de terra perto da sua casa vale
+mais que 10 de banco de imagens.
+
+🔊
+
+Sincronia som + imagem (o que faz o vídeo funcionar)
+
+O efeito da cantiga só existe se imagem e áudio subirem juntos. No Bloco 3, a cada "Cravo
+Lelê" a imagem fecha um enquadramento (plano aberto → médio → detalhe da janela) e o
+som entra um passo mais perto. Os dois escalando ao mesmo tempo é o que cria a sensação
+de aproximação. Se errar um dos dois, o efeito morre.
+E nos momentos de silêncio (Bloco 4), a imagem fica parada, sem Ken Burns. Movimento é
+vida. Parar o movimento é o que faz o espectador prender a respiração.
+
+🖼️
+
+Thumbnail
+
+Antes de editar, defina a thumbnail — ela decide o enquadramento de 3 ou 4 imagens da
+edição. Para este vídeo eu faria: casa de taipa à noite, iluminada por uma única janela, e texto
+curto. Nunca a criatura.
+Quer que eu gere a thumbnail agora com essa direção? E se quiser, na sequência eu monto o
+PDF/markdown do roteiro já com a coluna visual ao lado de cada bloco, para você editar
+direto do papel.
+
+🎯
+
+
