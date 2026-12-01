@@ -57,8 +57,21 @@ def parse_json_array(text):
                 continue
     raise ValueError("Planner returned no valid JSON array")
 
+def relevant_brief(brief, group):
+    if len(brief) <= 2400:
+        return brief
+    terms = set(re.findall(r"\w{4,}", " ".join(part["text"] for part in group).casefold()))
+    lines = [line.strip() for line in brief.splitlines() if line.strip()]
+    global_terms = ("paleta", "textura", "vinheta", "movimento", "nitidez", "dessaturado", "criatura", "palette", "lighting", "documentary", "grão", "grade")
+    ranked = sorted(enumerate(lines), key=lambda item:
+        (sum(term in item[1].casefold() for term in global_terms) * 5
+         + len(terms & set(re.findall(r"\w{4,}", item[1].casefold())))), reverse=True)
+    selected = sorted(ranked[:24])
+    return "\n".join(line for _, line in selected)[:2400]
+
 def prompt_for(group, context, brief, theme, language, niche):
     compact=[{"id":x["id"],"spoken":x["text"]} for x in group]
+    brief = relevant_brief(brief, group)
     return (
         "You are a documentary film visual director. Return ONLY a JSON array, one object for each exact numbered scene. "
         "Do not rewrite or repeat the narration. Interpret the literal subject, location, time, historical period and surrounding narrative. "
@@ -75,8 +88,8 @@ def prompt_for(group, context, brief, theme, language, niche):
         "rank (integer or null, only for ranking). Keep distinct useful camera views. Respond in valid JSON.\n"
         'Example shape (replace values with scene-specific details): [{"id":1,"label":"Fazenda","query":"Brazilian farm wooden cattle corral","expected_visual":"Empty farmhouse and wooden cattle enclosure at dawn","visual_group":"rural_farm","location":"Brazil","period":"unspecified","time_of_day":"dawn","shot":"wide","beat":"hook","sound":"crickets","rank":null}]\n'
         f"Language: {language}; niche: {niche}; theme: {theme}\n"
-        f"Story context: {context[:8000]}\n"
-        f"Visual brief: {brief[:8000]}\n"
+        f"Story context: {context[:1800]}\n"
+        f"Visual brief: {brief}\n"
         f"Scenes: {json.dumps(compact,ensure_ascii=False)}"
     )
 
@@ -130,7 +143,7 @@ def clean_row(row, part, niche):
     sound=row.get("sound","drone")
     if shot not in SHOTS or beat not in BEATS or time not in TIMES or sound not in SOUNDS:
         raise ValueError("Invalid editorial direction")
-    item={"narration":part["text"],"label":required("label",65),"query":query,
+    item={"narration":part["text"],"label":contextual("label",65,query[:65]),"query":query,
           "expected_visual":expected,"visual_group":group,
           "location":location,"period":period,"time_of_day":time,
           "shot":shot,"beat":beat,"transition":"cut" if niche=="terror_misterios" else "fade",
@@ -181,7 +194,8 @@ def plan(intake, settings, director):
     planned=[]
     for offset in range(0,len(parts),2):
         group=parts[offset:offset+2]
-        prompt=prompt_for(group,text,brief,settings["theme"],settings["language"],niche)
+        context = " ".join(part["text"] for part in parts[max(0,offset-2):offset+4])
+        prompt=prompt_for(group,context,brief,settings["theme"],settings["language"],niche)
         if planned:
             groups=list(dict.fromkeys(row["visual_group"] for row in planned))
             prompt+="\nExisting visual groups (reuse exact group names for recurring settings): "+json.dumps(groups,ensure_ascii=False)
@@ -192,6 +206,7 @@ def plan(intake, settings, director):
                     raise ValueError("Planner omitted scenes")
                 rows=[clean_row(row,part,niche) for row,part in zip(output,group)]
                 planned.extend(rows)
+                print(f"Planned {len(planned)}/{len(parts)} scenes", flush=True)
                 break
             except ValueError as error:
                 failure=str(error)
