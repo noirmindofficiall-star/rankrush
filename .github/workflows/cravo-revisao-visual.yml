@@ -1,0 +1,142 @@
+name: RankRush - Cravo Lele revisao visual
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/repair_cravo_visuals.py'
+      - '.github/workflows/cravo-revisao-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cravo-revisao-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  farm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install free CPU image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-generation.txt -r requirements-visual.txt
+      - run: python -u scripts/repair_cravo_visuals.py generate --group farm_dusk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cravo-asset-farm_dusk
+          path: out/asset/
+          retention-days: 7
+  assets:
+    needs: farm
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [farm_night, yard, corral, brush, interior, closed_door, open_door, empty_bed, family_photo, archive, cow, horse, gate]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install free CPU image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-generation.txt -r requirements-visual.txt
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-asset-farm_dusk
+          path: out/reference
+      - name: Generate and validate the recurring visual
+        env:
+          GROUP: ${{ matrix.group }}
+        run: python -u scripts/repair_cravo_visuals.py generate --group "$GROUP" --reference out/reference
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cravo-asset-${{ matrix.group }}
+          path: out/asset/
+          retention-days: 7
+  render:
+    needs: assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install render tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-visual.txt -r requirements-generation.txt
+          npm install
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-lele-complete
+          run-id: 46595380749
+          github-token: ${{ github.token }}
+          path: out/first
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-lele-plan
+          run-id: 46595380749
+          github-token: ${{ github.token }}
+          path: out/intake
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: cravo-asset-*
+          path: out/assets
+          merge-multiple: false
+      - name: Preserve original audio and build revised visual timeline
+        run: |
+          mkdir -p public
+          ffmpeg -v error -y -i out/first/video.mp4 -vn -c:a pcm_s16le public/mixed.wav
+          python scripts/repair_cravo_visuals.py assemble
+          python scripts/visual_enhance.py
+          npx tsc --noEmit
+      - name: Render revised visual timeline and remux exact original audio
+        run: |
+          npx remotion render src/index.ts Narrated out/revised.mp4 --props=out/props.json --timeout=120000
+          ffmpeg -v error -y -i out/revised.mp4 -i out/first/video.mp4 -map 0:v:0 -map 1:a:0 -c copy -shortest out/video.mp4
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of json out/video.mp4 > out/probe.json
+          python scripts/finish.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: cravo-lele-revisado
+          path: |
+            out/video.mp4
+            out/storyboard.jpg
+            out/storyboard.json
+            out/media-credits.json
+            out/media-credits.txt
+            out/narration-report.json
+            out/mix-report.json
+            out/sound-cues.json
+            out/audio-credits.txt
+            out/quality-report.json
+            out/probe.json
+            out/thumbnail.jpg
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Verify repaired video and preserved audio
+        run: |
+          python -c 'import json; q=json.load(open("out/quality-report.json")); assert q["sceneCount"]==58 and not q["criticalIssues"],q; assert len(json.load(open("out/narration-report.json"))["script"].split())==841'
+          ffmpeg -v error -i out/video.mp4 -map 0:a:0 -c copy -f hash -hash sha256 out/revised-audio-hash.txt
+          ffmpeg -v error -i out/first/video.mp4 -map 0:a:0 -c copy -f hash -hash sha256 out/original-audio-hash.txt
+          diff out/revised-audio-hash.txt out/original-audio-hash.txt
