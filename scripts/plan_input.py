@@ -71,7 +71,6 @@ def relevant_brief(brief, group):
 
 def prompt_for(group, context, brief, theme, language, niche):
     compact=[{"id":x["id"],"spoken":x["text"]} for x in group]
-    brief = relevant_brief(brief, group)
     return (
         "You are a documentary film visual director. Return ONLY a JSON array, one object for each exact numbered scene. "
         "Do not rewrite or repeat the narration. Interpret the literal subject, location, time, historical period and surrounding narrative. "
@@ -88,8 +87,8 @@ def prompt_for(group, context, brief, theme, language, niche):
         "rank (integer or null, only for ranking). Keep distinct useful camera views. Respond in valid JSON.\n"
         'Example shape (replace values with scene-specific details): [{"id":1,"label":"Fazenda","query":"Brazilian farm wooden cattle corral","expected_visual":"Empty farmhouse and wooden cattle enclosure at dawn","visual_group":"rural_farm","location":"Brazil","period":"unspecified","time_of_day":"dawn","shot":"wide","beat":"hook","sound":"crickets","rank":null}]\n'
         f"Language: {language}; niche: {niche}; theme: {theme}\n"
-        f"Story context: {context[:1800]}\n"
-        f"Visual brief: {brief}\n"
+        f"Story context: {context[:8000]}\n"
+        f"Visual brief: {brief[:8000]}\n"
         f"Scenes: {json.dumps(compact,ensure_ascii=False)}"
     )
 
@@ -107,7 +106,7 @@ class LocalDirector:
         text=self.tokenizer.apply_chat_template(messages,tokenize=False,add_generation_prompt=True)
         encoded=self.tokenizer(text,return_tensors="pt")
         with self.torch.inference_mode():
-            result=self.model.generate(**encoded,max_new_tokens=720 if "Return ONLY a JSON array" in prompt else 360,do_sample=False,pad_token_id=self.tokenizer.eos_token_id)
+            result=self.model.generate(**encoded,max_new_tokens=1450 if "Return ONLY a JSON array" in prompt else 360,do_sample=False,pad_token_id=self.tokenizer.eos_token_id)
         return self.tokenizer.decode(result[0][encoded["input_ids"].shape[1]:],skip_special_tokens=True)
 
 def clean_row(row, part, niche):
