@@ -1,0 +1,341 @@
+{
+  "status": "reprovado_pela_usuaria",
+  "purpose": "negative editorial benchmark",
+  "runId": 46682495251,
+  "short": {
+    "durationSeconds": 25.067,
+    "detectedShots": 5,
+    "shotsPerMinute": 11.97,
+    "medianShotSeconds": 5.467,
+    "shotBoundariesSeconds": [
+      0.0,
+      5.833,
+      11.3,
+      16.1,
+      24.333
+    ],
+    "sampleCount": 7,
+    "audio": {
+      "quietFrameFraction": 0.0524,
+      "rmsDbRelativePercentiles": [
+        -30.94,
+        -8.57,
+        -3.29
+      ],
+      "note": "Relative mix energy, not speech pauses or perceived artistic quality"
+    },
+    "note": "Shot detector estimates hard cuts; similarity flags require editorial review.",
+    "similarityReview": {
+      "model": "facebook/dinov2-small",
+      "threshold": 0.92,
+      "flaggedSamples": 1,
+      "matches": [
+        {
+          "second": 20.5,
+          "previousSecond": 16.5,
+          "similarity": 0.9828
+        }
+      ]
+    }
+  },
+  "full": {
+    "durationSeconds": 239.9,
+    "detectedShots": 25,
+    "shotsPerMinute": 6.25,
+    "medianShotSeconds": 5.833,
+    "shotBoundariesSeconds": [
+      0.0,
+      5.833,
+      11.3,
+      16.1,
+      24.333,
+      29.567,
+      35.233,
+      67.3,
+      73.9,
+      76.9,
+      86.867,
+      89.7,
+      102.2,
+      105.667,
+      108.033,
+      124.733,
+      129.933,
+      132.233,
+      136.333,
+      158.533,
+      162.233,
+      203.267,
+      210.9,
+      217.3,
+      225.2
+    ],
+    "sampleCount": 60,
+    "audio": {
+      "quietFrameFraction": 0.0381,
+      "rmsDbRelativePercentiles": [
+        -29.01,
+        -8.66,
+        -3.32
+      ],
+      "note": "Relative mix energy, not speech pauses or perceived artistic quality"
+    },
+    "note": "Shot detector estimates hard cuts; similarity flags require editorial review.",
+    "similarityReview": {
+      "model": "facebook/dinov2-small",
+      "threshold": 0.92,
+      "flaggedSamples": 43,
+      "matches": [
+        {
+          "second": 20.5,
+          "previousSecond": 16.5,
+          "similarity": 0.9828
+        },
+        {
+          "second": 28.5,
+          "previousSecond": 24.5,
+          "similarity": 0.9554
+        },
+        {
+          "second": 32.5,
+          "previousSecond": 16.5,
+          "similarity": 0.9882
+        },
+        {
+          "second": 36.5,
+          "previousSecond": 24.5,
+          "similarity": 0.9349
+        },
+        {
+          "second": 40.5,
+          "previousSecond": 24.5,
+          "similarity": 0.9824
+        },
+        {
+          "second": 44.5,
+          "previousSecond": 40.5,
+          "similarity": 0.9712
+        },
+        {
+          "second": 48.5,
+          "previousSecond": 28.5,
+          "similarity": 0.9599
+        },
+        {
+          "second": 60.5,
+          "previousSecond": 12.5,
+          "similarity": 0.9988
+        },
+        {
+          "second": 64.5,
+          "previousSecond": 56.5,
+          "similarity": 0.9665
+        },
+        {
+          "second": 72.5,
+          "previousSecond": 68.5,
+          "similarity": 0.9612
+        },
+        {
+          "second": 76.5,
+          "previousSecond": 32.5,
+          "similarity": 0.979
+        },
+        {
+          "second": 84.5,
+          "previousSecond": 80.5,
+          "similarity": 0.9393
+        },
+        {
+          "second": 88.5,
+          "previousSecond": 32.5,
+          "similarity": 0.9937
+        },
+        {
+          "second": 96.5,
+          "previousSecond": 60.5,
+          "similarity": 0.9991
+        },
+        {
+          "second": 100.5,
+          "previousSecond": 64.5,
+          "similarity": 0.9675
+        },
+        {
+          "second": 112.5,
+          "previousSecond": 108.5,
+          "similarity": 0.9937
+        },
+        {
+          "second": 116.5,
+          "previousSecond": 112.5,
+          "similarity": 0.9804
+        },
+        {
+          "second": 124.5,
+          "previousSecond": 120.5,
+          "similarity": 0.946
+        },
+        {
+          "second": 128.5,
+          "previousSecond": 32.5,
+          "similarity": 0.9902
+        },
+        {
+          "second": 132.5,
+          "previousSecond": 68.5,
+          "similarity": 0.9751
+        },
+        {
+          "second": 136.5,
+          "previousSecond": 56.5,
+          "similarity": 0.9903
+        },
+        {
+          "second": 140.5,
+          "previousSecond": 92.5,
+          "similarity": 0.9502
+        },
+        {
+          "second": 144.5,
+          "previousSecond": 84.5,
+          "similarity": 0.9601
+        },
+        {
+          "second": 152.5,
+          "previousSecond": 148.5,
+          "similarity": 0.9721
+        },
+        {
+          "second": 156.5,
+          "previousSecond": 52.5,
+          "similarity": 0.9923
+        },
+        {
+          "second": 160.5,
+          "previousSecond": 128.5,
+          "similarity": 0.9961
+        },
+        {
+          "second": 164.5,
+          "previousSecond": 60.5,
+          "similarity": 0.9628
+        },
+        {
+          "second": 168.5,
+          "previousSecond": 52.5,
+          "similarity": 0.9913
+        },
+        {
+          "second": 172.5,
+          "previousSecond": 168.5,
+          "similarity": 0.9923
+        },
+        {
+          "second": 176.5,
+          "previousSecond": 28.5,
+          "similarity": 0.9808
+        },
+        {
+          "second": 180.5,
+          "previousSecond": 28.5,
+          "similarity": 0.9956
+        },
+        {
+          "second": 184.5,
+          "previousSecond": 0.5,
+          "similarity": 0.9406
+        },
+        {
+          "second": 188.5,
+          "previousSecond": 140.5,
+          "similarity": 0.9712
+        },
+        {
+          "second": 192.5,
+          "previousSecond": 64.5,
+          "similarity": 0.9755
+        },
+        {
+          "second": 200.5,
+          "previousSecond": 4.5,
+          "similarity": 0.964
+        },
+        {
+          "second": 204.5,
+          "previousSecond": 16.5,
+          "similarity": 0.9953
+        },
+        {
+          "second": 208.5,
+          "previousSecond": 88.5,
+          "similarity": 0.997
+        },
+        {
+          "second": 212.5,
+          "previousSecond": 36.5,
+          "similarity": 0.9824
+        },
+        {
+          "second": 216.5,
+          "previousSecond": 176.5,
+          "similarity": 0.996
+        },
+        {
+          "second": 220.5,
+          "previousSecond": 72.5,
+          "similarity": 0.9905
+        },
+        {
+          "second": 224.5,
+          "previousSecond": 68.5,
+          "similarity": 0.9812
+        },
+        {
+          "second": 228.5,
+          "previousSecond": 12.5,
+          "similarity": 0.9699
+        },
+        {
+          "second": 236.5,
+          "previousSecond": 188.5,
+          "similarity": 0.9786
+        }
+      ]
+    },
+    "imageDescriptions": [
+      {
+        "second": 0.5,
+        "description": "The image shows a black and white photo of an open book sitting on top of a table next to a vase, with a few other books scattered around it. The background is dark, creating a stark contrast between the two objects."
+      },
+      {
+        "second": 32.5,
+        "description": "The image shows an empty room with a window on the right side and a wall in the background. The room appears to be in a state of disrepair, with broken windows and debris scattered around the floor. The walls are crumbling and the ceiling is visible at the top of the image."
+      },
+      {
+        "second": 64.5,
+        "description": "The image shows a black and white photo of a field with a fence in the foreground, surrounded by grass and huts in the background, with trees and a clear sky above."
+      },
+      {
+        "second": 100.5,
+        "description": "The image shows a black and white photo of a field with a fence in the foreground, surrounded by grass and trees, with huts in the background and a clear sky above."
+      },
+      {
+        "second": 132.5,
+        "description": "The image shows a dirt road winding through a lush green forest, with tall grass on either side and a clear blue sky in the background."
+      },
+      {
+        "second": 168.5,
+        "description": "The image shows two beds in a room with white sheets and pillows, a wall in the background, and a curtain on the left side."
+      },
+      {
+        "second": 200.5,
+        "description": "The image shows a black and white photo of a table with books, a vase, and a candle on it. The table is situated in front of a wall, and the books and vase are arranged neatly on top of it."
+      },
+      {
+        "second": 236.5,
+        "description": "The image shows a black and white photo of a field with a fence, poles, wires, trees, and houses in the background, and a tree in the foreground."
+      }
+    ]
+  }
+}
