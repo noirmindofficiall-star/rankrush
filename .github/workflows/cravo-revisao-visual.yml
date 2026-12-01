@@ -13,34 +13,9 @@ concurrency:
   group: cravo-revisao-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  farm:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-      - name: Install free CPU image tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -r requirements-generation.txt -r requirements-visual.txt
-      - run: python -u scripts/repair_cravo_visuals.py generate --group farm_dusk
-      - uses: actions/upload-artifact@v6
-        with:
-          name: cravo-asset-farm_dusk
-          path: out/asset/
-          retention-days: 7
-  assets:
-    needs: farm
+  recover_missing:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [farm_night, yard, corral, brush, interior, closed_door, open_door, empty_bed, family_photo, archive, cow, horse, gate]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -55,18 +30,26 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: cravo-asset-farm_dusk
+          run-id: 46602646353
+          github-token: ${{ github.token }}
           path: out/reference
-      - name: Generate and validate the recurring visual
-        env:
-          GROUP: ${{ matrix.group }}
-        run: python -u scripts/repair_cravo_visuals.py generate --group "$GROUP" --reference out/reference
+      - run: python -u scripts/repair_cravo_visuals.py generate --group farm_night --reference out/reference
       - uses: actions/upload-artifact@v6
+        id: upload
+        continue-on-error: true
         with:
-          name: cravo-asset-${{ matrix.group }}
+          name: cravo-asset-farm_night
           path: out/asset/
           retention-days: 7
+      - uses: actions/upload-artifact@v6
+        if: steps.upload.outcome == 'failure'
+        with:
+          name: cravo-asset-farm_night
+          path: out/asset/
+          overwrite: true
+          retention-days: 7
   render:
-    needs: assets
+    needs: recover_missing
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -100,8 +83,14 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           pattern: cravo-asset-*
+          run-id: 46602646353
+          github-token: ${{ github.token }}
           path: out/assets
           merge-multiple: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-asset-farm_night
+          path: out/assets/cravo-asset-farm_night
       - name: Preserve original audio and build revised visual timeline
         run: |
           mkdir -p public
