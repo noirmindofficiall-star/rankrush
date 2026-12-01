@@ -23,7 +23,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: cravo-source
-          run-id: 46546522934
+          run-id: 46592397088
           github-token: ${{ github.token }}
           path: out
       - name: Verify the previously prepared source
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        block: [1, 2, 3, 4, 5, 6, 7]
+        block: [4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: cravo-plan-${{ matrix.block }}
-          run-id: 46546522934
+          run-id: 46592397088
           github-token: ${{ github.token }}
           path: out/recovered
       - name: Recover validated checkpoint
@@ -95,8 +95,14 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           pattern: cravo-plan-*
+          run-id: 46592397088
+          github-token: ${{ github.token }}
           path: out/plans
           merge-multiple: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: cravo-plan-4
+          path: out/plans/cravo-plan-4
       - name: Join every block and verify original words
         run: |
           python scripts/plan_sections.py combine
