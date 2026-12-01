@@ -1,0 +1,74 @@
+name: RankRush - Analise editorial
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/reference_analysis.py'
+      - '.github/workflows/reference-analysis.yml'
+  workflow_dispatch:
+    inputs:
+      artifact_run:
+        description: 'ID da execucao com video de referencia autorizado'
+        required: true
+        default: '46675284673'
+      artifact_name:
+        description: 'Nome do artefato contendo video.mp4'
+        required: true
+        default: 'cravo-lele-revisado-final'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install CPU analysis tools
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y ffmpeg
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-visual.txt 'transformers>=4.57,<5' 'scenedetect==0.6.7'
+      - uses: actions/download-artifact@v5
+        with:
+          name: ${{ inputs.artifact_name || 'cravo-lele-revisado-final' }}
+          run-id: ${{ inputs.artifact_run || '46675284673' }}
+          github-token: ${{ github.token }}
+          path: reference
+      - name: Analyze short sample
+        run: |
+          mkdir -p out
+          ffmpeg -v error -i reference/video.mp4 -t 25 -c copy out/sample.mp4
+          python scripts/reference_analysis.py out/sample.mp4 --output out/sample-profile.json --models
+      - name: Analyze complete video on CPU
+        run: |
+          python scripts/reference_analysis.py reference/video.mp4 --output out/reference-profile.json --models --captions
+      - name: Validate real reference analysis
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          short = json.loads(Path('out/sample-profile.json').read_text())
+          full = json.loads(Path('out/reference-profile.json').read_text())
+          assert short['durationSeconds'] >= 20
+          assert full['sampleCount'] > short['sampleCount']
+          assert full['detectedShots'] > 1
+          assert full['similarityReview']['flaggedSamples'] > 0
+          assert len(full['imageDescriptions']) == 8
+          assert all(item['description'] for item in full['imageDescriptions'])
+          print('Short and complete reference profiles validated.')
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: editorial-reference-profiles
+          path: out/*-profile.json
+          if-no-files-found: warn
+          retention-days: 7
