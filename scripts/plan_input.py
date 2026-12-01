@@ -107,7 +107,7 @@ class LocalDirector:
         text=self.tokenizer.apply_chat_template(messages,tokenize=False,add_generation_prompt=True)
         encoded=self.tokenizer(text,return_tensors="pt")
         with self.torch.inference_mode():
-            result=self.model.generate(**encoded,max_new_tokens=1450,do_sample=False,pad_token_id=self.tokenizer.eos_token_id)
+            result=self.model.generate(**encoded,max_new_tokens=720,do_sample=False,pad_token_id=self.tokenizer.eos_token_id)
         return self.tokenizer.decode(result[0][encoded["input_ids"].shape[1]:],skip_special_tokens=True)
 
 def clean_row(row, part, niche):
@@ -118,8 +118,16 @@ def clean_row(row, part, niche):
         if not isinstance(value,str) or not value.strip():
             raise ValueError("Missing plan field "+key)
         return value.strip()[:maximum]
-    query=required("query",150)
-    expected=required("expected_visual",350)
+    raw_query = row.get("query")
+    raw_expected = row.get("expected_visual")
+    if not isinstance(raw_query,str) or not raw_query.strip():
+        raw_query = raw_expected
+    if not isinstance(raw_expected,str) or not raw_expected.strip():
+        raw_expected = raw_query
+    if not isinstance(raw_query,str) or not raw_query.strip() or not isinstance(raw_expected,str) or not raw_expected.strip():
+        raise ValueError("Missing concrete visual description")
+    query = raw_query.strip()[:150]
+    expected = raw_expected.strip()[:350]
     def contextual(key, maximum, default):
         value = row.get(key)
         return value.strip()[:maximum] if isinstance(value, str) and value.strip() else default
@@ -135,14 +143,17 @@ def clean_row(row, part, niche):
     # even when the multilingual model writes the search query in the narration language.
     if len(expected.split()) >= 3:
         query = (expected.rstrip(".") + " " + query)[:150].strip()
-    shot=row.get("shot","medium")
-    beat=row.get("beat","explanation")
-    time=row.get("time_of_day","unspecified")
+    def choice(key, options, default):
+        value = str(row.get(key, default)).strip().lower().replace(" ", "_")
+        return value if value in options else default
+    shot=choice("shot", SHOTS, "medium")
+    beat=choice("beat", BEATS, "explanation")
+    time=choice("time_of_day", TIMES, "unspecified")
     if re.search(r"\b(madrugada|dawn|amanecer|amanhecer)\b",part["text"],re.IGNORECASE):
         time="dawn"
-    sound=row.get("sound","drone")
-    if shot not in SHOTS or beat not in BEATS or time not in TIMES or sound not in SOUNDS:
-        raise ValueError("Invalid editorial direction")
+    elif re.search(r"\b(meia-noite|noite|midnight|night|noche)\b",part["text"],re.IGNORECASE):
+        time="night"
+    sound=choice("sound", SOUNDS, "drone")
     item={"narration":part["text"],"label":contextual("label",65,query[:65]),"query":query,
           "expected_visual":expected,"visual_group":group,
           "location":location,"period":period,"time_of_day":time,
@@ -206,10 +217,12 @@ def plan(intake, settings, director):
                     raise ValueError("Planner omitted scenes")
                 rows=[clean_row(row,part,niche) for row,part in zip(output,group)]
                 planned.extend(rows)
+                (intake/"plan-progress.json").write_text(json.dumps({"scenes":planned,"total":len(parts)},ensure_ascii=False,indent=2),encoding="utf-8")
                 print(f"Planned {len(planned)}/{len(parts)} scenes", flush=True)
                 break
             except ValueError as error:
                 failure=str(error)
+                print(f"Scene {group[0]['id']} attempt {retry+1}: {failure}", flush=True)
                 if retry:
                     raise RuntimeError(f"Planning failed at scene {group[0]['id']}: {error}") from error
     if " ".join(row["narration"] for row in planned)!=" ".join(text.split()):
