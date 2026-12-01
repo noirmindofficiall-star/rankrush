@@ -38,6 +38,13 @@ def insect_texture(t):
     distant = np.clip(np.sin(2*np.pi*1.8*t + 1.1), 0, 1)**12
     return .65*np.sin(2*np.pi*3600*t)*chirps + .28*np.sin(2*np.pi*4200*t)*distant
 
+def layered_ambience(rng, size, sr):
+    """Low-level continuous outdoor bed; individual events sit above it."""
+    t = np.arange(size) / sr
+    wind = wind_texture(rng, size, sr)
+    insects = insect_texture(t)
+    return .45 * wind + .055 * insects
+
 def documentary_bed(props, sr, length):
     """Original stereo ambience with scene-specific silence and whistle distance."""
     result = np.zeros((length, 2), dtype=np.float32)
@@ -78,9 +85,22 @@ def documentary_bed(props, sr, length):
         else:
             signal = (np.sin(2*np.pi*46*t) + .35*np.sin(2*np.pi*49*t)) * (.7+.3*np.sin(2*np.pi*.12*t))
             gain, pan = .022, 0
-        signal = signal * envelope * gain * {"quiet":.45,"normal":1,"intense":1.25}.get(scene.get("music_level"),1)
-        result[start:end, 0] = signal * math.sqrt((1-pan)/2)
-        result[start:end, 1] = signal * math.sqrt((1+pan)/2)
+        intensity = {"quiet": .55, "normal": 1, "intense": 1.35}.get(scene.get("music_level"), 1)
+        # Local cues and ambience have separate gains; silence remains exact.
+        event = signal * envelope * gain * intensity
+        background = layered_ambience(rng, size, sr) * envelope * .018 * intensity
+        if cue == "room":
+            background *= .20
+        if cue.startswith("whistle"):
+            # A small delayed reflection gives the whistle a sense of space.
+            delay = min(size, int(sr * (.095 if cue == "whistle_far" else .045)))
+            reflected = np.zeros(size)
+            if delay < size:
+                reflected[delay:] = .19 * event[:size-delay]
+        else:
+            reflected = np.zeros(size)
+        result[start:end, 0] = event * math.sqrt((1-pan)/2) + background * .72 + reflected * .55
+        result[start:end, 1] = event * math.sqrt((1+pan)/2) + background * .65 + reflected * .8
     return result
 
 def main():
@@ -204,7 +224,10 @@ def main():
                  "cue": scene.get("sound", "drone"), "timeOfDay": scene.get("time_of_day", "unspecified")}
                 for i, scene in enumerate(scenes)]
         Path("out/sound-cues.json").write_text(json.dumps(cues, indent=2), encoding="utf-8")
-        mixed = spoken[:, None] + documentary_bed(props, sr, length) * duck[:, None] + scale(effects, 0.035)[:, None]
+        bed = documentary_bed(props, sr, length)
+        # Preserve audible ambience during speech, while pauses expose the full soundscape.
+        documentary_duck = .55 + .45 * duck
+        mixed = spoken[:, None] + bed * documentary_duck[:, None] + scale(effects, 0.065)[:, None]
     else:
         mixed = spoken + scale(music, 0.16) * duck + scale(effects, 0.045)
     fade = min(int(sr * 0.15), length // 2)
